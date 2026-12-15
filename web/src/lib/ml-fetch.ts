@@ -1,4 +1,8 @@
-export async function mlFetch(url: string, options: RequestInit = {}) {
+export async function mlFetch(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 15000,
+) {
   const token = process.env.ML_SERVICE_TOKEN;
   const target = new URL(url);
   const local = ["127.0.0.1", "localhost", "[::1]"].includes(target.hostname);
@@ -10,6 +14,6 @@ export async function mlFetch(url: string, options: RequestInit = {}) {
     ...options,
     headers,
     redirect: "error",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }

@@ -1,7 +1,7 @@
 import { endpoint } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { createProjectRecord, getActiveUser, getAllData } from "@/lib/repo";
-import { predictProjectHealth } from "@/lib/ml-client";
+import { checkMlHealth, predictProjectHealth } from "@/lib/ml-client";
 
 async function handleGET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -34,19 +34,24 @@ async function handleGET(req: Request) {
       { status: 400 },
     );
   if (healthIds.size) projects = projects.filter((p) => healthIds.has(p.id));
+  // Probe ML reachability once so an offline/cold ML host does not stall 25 project calls.
+  const mlOnline = projects.length ? (await checkMlHealth()).online : false;
   // Limit concurrent health predictions per directory request.
   const enriched = [];
   for (let start = 0; start < projects.length; start += 6) {
     const chunk = await Promise.all(
       projects.slice(start, start + 6).map(async (p) => {
-        const health = await predictProjectHealth({
-          project_id: p.id,
-          age_days: p.age_days,
-          push_events_90d: p.push_events_90d,
-          active_contributors_90d: p.active_contributors_90d,
-          longest_gap_days_90d: p.longest_gap_days_90d,
-          avg_issue_response_hours_90d: p.avg_issue_response_hours_90d,
-        });
+        const health = await predictProjectHealth(
+          {
+            project_id: p.id,
+            age_days: p.age_days,
+            push_events_90d: p.push_events_90d,
+            active_contributors_90d: p.active_contributors_90d,
+            longest_gap_days_90d: p.longest_gap_days_90d,
+            avg_issue_response_hours_90d: p.avg_issue_response_hours_90d,
+          },
+          !mlOnline,
+        );
         if (healthIds.size) return { id: p.id, age_days: p.age_days, health };
         const openCount = data.openings.filter(
           (o) =>

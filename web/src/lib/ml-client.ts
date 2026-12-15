@@ -235,21 +235,29 @@ export async function formTeamForOpening(
   return await res.json();
 }
 
-export async function predictProjectHealth(payload: {
-  project_id: string;
-  age_days: number;
-  push_events_90d: number | null;
-  active_contributors_90d: number | null;
-  longest_gap_days_90d: number | null;
-  avg_issue_response_hours_90d: number | null;
-}): Promise<HealthPrediction> {
+export async function predictProjectHealth(
+  payload: {
+    project_id: string;
+    age_days: number;
+    push_events_90d: number | null;
+    active_contributors_90d: number | null;
+    longest_gap_days_90d: number | null;
+    avg_issue_response_hours_90d: number | null;
+  },
+  skipRemote = false,
+): Promise<HealthPrediction> {
   try {
-    const res = await mlFetch(`${ML_URL}/health/predict`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
+    if (skipRemote) throw new Error("ML service offline");
+    const res = await mlFetch(
+      `${ML_URL}/health/predict`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      },
+      5000,
+    );
     if (!res.ok) throw new Error(`ML service returned ${res.status}`);
     return await res.json();
   } catch {
@@ -278,7 +286,11 @@ export async function fetchHealthBenchmark() {
 
 export async function checkMlHealth() {
   try {
-    const res = await mlFetch(`${ML_URL}/health`, { cache: "no-store" });
+    const res = await mlFetch(
+      `${ML_URL}/health`,
+      { cache: "no-store" },
+      2500,
+    );
     if (!res.ok) return { online: false };
     const data = await res.json();
     return { online: true, ...data };
