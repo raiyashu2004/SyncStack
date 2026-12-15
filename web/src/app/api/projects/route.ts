@@ -1,7 +1,7 @@
 import { endpoint } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { createProjectRecord, getActiveUser, getAllData } from "@/lib/repo";
-import { checkMlHealth, predictProjectHealth } from "@/lib/ml-client";
+import { predictProjectHealth } from "@/lib/ml-client";
 
 async function handleGET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -34,13 +34,12 @@ async function handleGET(req: Request) {
       { status: 400 },
     );
   if (healthIds.size) projects = projects.filter((p) => healthIds.has(p.id));
-  // Probe ML reachability once so an offline/cold ML host does not stall 25 project calls.
-  const mlOnline = projects.length ? (await checkMlHealth()).online : false;
-  // Limit concurrent health predictions per directory request.
+  // Score directly. The recommendation model can be cold even when scoring is ready.
+  const batch = { offline: false };
   const enriched = [];
-  for (let start = 0; start < projects.length; start += 6) {
+  for (let start = 0; start < projects.length; start += start === 0 ? 1 : 6) {
     const chunk = await Promise.all(
-      projects.slice(start, start + 6).map(async (p) => {
+      projects.slice(start, start + (start === 0 ? 1 : 6)).map(async (p) => {
         const health = await predictProjectHealth(
           {
             project_id: p.id,
@@ -50,7 +49,7 @@ async function handleGET(req: Request) {
             longest_gap_days_90d: p.longest_gap_days_90d,
             avg_issue_response_hours_90d: p.avg_issue_response_hours_90d,
           },
-          !mlOnline,
+          batch,
         );
         if (healthIds.size) return { id: p.id, age_days: p.age_days, health };
         const openCount = data.openings.filter(

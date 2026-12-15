@@ -9,7 +9,7 @@ import type {
   UserProfile,
 } from "./types";
 
-const ML_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8001";
+const ML_URL = process.env.ML_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://127.0.0.1:8001";
 
 function toStudentPayload(u: UserProfile) {
   return {
@@ -244,37 +244,48 @@ export async function predictProjectHealth(
     longest_gap_days_90d: number | null;
     avg_issue_response_hours_90d: number | null;
   },
-  skipRemote = false,
+  batch?: { offline: boolean },
 ): Promise<HealthPrediction> {
+  const unavailable = (message: string): HealthPrediction => ({
+    project_id: payload.project_id, eligible: false, message, reasons: [],
+  });
+  if (payload.age_days < 90)
+    return unavailable(`Needs 90 days of history before getting a health score (${90 - payload.age_days} day(s) remaining).`);
+  if ([payload.push_events_90d, payload.active_contributors_90d,
+       payload.longest_gap_days_90d, payload.avg_issue_response_hours_90d]
+      .some(value => value == null))
+    return unavailable("First-90-day repository metrics are incomplete.");
+
+  const offline = unavailable("Project health is temporarily unavailable. Try again later.");
+  if (batch?.offline) return offline;
   try {
-    if (skipRemote) throw new Error("ML service offline");
-    const res = await mlFetch(
-      `${ML_URL}/health/predict`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      },
-      5000,
-    );
-    if (!res.ok) throw new Error(`ML service returned ${res.status}`);
-    return await res.json();
-  } catch {
-    if (payload.age_days < 90) {
-      return {
-        project_id: payload.project_id,
-        eligible: false,
-        message: `Needs 90 days of history before getting a health score (${90 - payload.age_days} day(s) remaining).`,
-        reasons: [],
-      };
+    if (process.env.VERCEL && !process.env.ML_SERVICE_URL?.trim())
+      throw new Error("Missing ML_SERVICE_URL");
+    const res = await mlFetch(`${ML_URL}/health/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }, 12000);
+    if (!res.ok) {
+      if (batch && res.status !== 422) batch.offline = true;
+      console.warn("Project health HTTP status", res.status);
+      return offline;
     }
-    return {
-      project_id: payload.project_id,
-      eligible: false,
-      message: "Project health is temporarily unavailable. Try again later.",
-      reasons: [],
-    };
+    const prediction = await res.json();
+    if (typeof prediction?.eligible !== "boolean" ||
+        (prediction.eligible && !Number.isFinite(prediction.health_score)))
+      throw new Error("Invalid prediction");
+    return prediction;
+  } catch (error) {
+    if (!batch?.offline) {
+      const reason = error instanceof Error ? error.message : "";
+      console.warn("Project health unavailable",
+        ["Missing ML_SERVICE_URL", "ML transport not configured", "Invalid prediction"].includes(reason)
+          ? reason : error instanceof Error ? error.name : "Network error");
+    }
+    if (batch) batch.offline = true;
+    return offline;
   }
 }
 

@@ -24,6 +24,10 @@ fs.writeFileSync(
   `
 const original=globalThis.fetch;
 globalThis.fetch=(url,...opts)=>{
+ if(String(url)==="http://127.0.0.1:1/health/predict") {
+   const {project_id}=JSON.parse(opts[0].body);
+   return Promise.resolve(Response.json({project_id, eligible:true, health_score:81, reasons:[]}));
+ }
  if(String(url).startsWith("https://api.github.com/users/"))return Promise.resolve(Response.json([{name:"demo",description:null,language:"Python",topics:["ts"],fork:false,stargazers_count:1},{name:"fork",fork:true}]));
  return original(url,...opts);
 };`,
@@ -55,7 +59,7 @@ const child = spawn(
       HOME: tmp,
       NEXT_TELEMETRY_DISABLED: "1",
       SYNCSTACK_DEMO: "1",
-      ML_SERVICE_URL: "http://127.0.0.1:1",
+      ML_SERVICE_URL: "http://127.0.0.1:1/",
     },
   },
 );
@@ -154,6 +158,11 @@ try {
   ).project;
   const login = (userId) =>
     request("auth", 200, { action: "login_demo", userId });
+  // The recommendation engine is offline, but health prediction is available.
+  const ready = await request("projects?healthFor=proj-001&healthFor=proj-002", 200);
+  assert.deepEqual(ready.projects.map(p => p.health.health_score), [81, 81]);
+  const incomplete = await request("health-score", 200, { age_days: 120 });
+  assert.match(incomplete.message, /incomplete/);
   const healthQuery = "projects?healthFor=" + encodeURIComponent(project.id);
   const { projects: scores } = await request(
     healthQuery + "&healthFor=" + encodeURIComponent(project.id),
