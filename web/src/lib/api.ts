@@ -34,6 +34,19 @@ const schemas: Record<string, z.ZodType> = {
       provider: z.enum(["github", "google"]),
       ...consent,
     }),
+    z.object({
+      action: z.literal("login_email"),
+      email: z.email().max(254),
+      password: z.string().min(8).max(128),
+    }),
+    profile.partial().extend({
+      action: z.literal("signup_email"),
+      email: z.email().max(254),
+      password: z.string().min(8).max(128),
+      full_name: id,
+      role: z.enum(["student", "owner"]).optional(),
+      ...consent,
+    }),
     profile.partial().extend({
       action: z.literal("signup"),
       email: z.email().max(254),

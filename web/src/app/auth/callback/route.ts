@@ -23,6 +23,10 @@ export async function GET(req: Request) {
     .eq("auth_uid", user.id)
     .maybeSingle();
   const consent = { is_adult_confirmed: true, consent_given: true };
+  const role = user.user_metadata?.role === "owner" ? "owner" : "student";
+  const department = String(
+    user.user_metadata?.department || "Computer Science",
+  ).slice(0, 120);
   const result = existing.data
     ? await db.from("users").update(consent).eq("auth_uid", user.id)
     : await db.from("users").insert({
@@ -34,7 +38,8 @@ export async function GET(req: Request) {
             user.user_metadata?.name ||
             "Student",
         ).slice(0, 120),
-        role: "student",
+        department,
+        role,
       });
   if (existing.error || result.error) {
     await client.auth.signOut({ scope: "local" });

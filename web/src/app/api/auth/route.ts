@@ -8,8 +8,11 @@ import {
   writeStore,
 } from "@/lib/store";
 import { getAllData, getActiveUser } from "@/lib/repo";
-import { normalizeSkillList } from "@/lib/taxonomy";
+import { getSupabaseServerClient } from "@/lib/supabase";
+import { getAllSkills, normalizeSkillList } from "@/lib/taxonomy";
 import { live, sessionClient, Unauthorized } from "@/lib/session";
+
+const VALID_SKILL_IDS = new Set(getAllSkills().map((s) => s.id));
 
 async function handleGET() {
   if (live()) {
@@ -46,7 +49,13 @@ async function handleGET() {
 
 async function handlePOST(req: Request) {
   const body = await req.json();
-  const action = body.action as "oauth" | "login_demo" | "signup" | "logout";
+  const action = body.action as
+    | "oauth"
+    | "login_email"
+    | "signup_email"
+    | "login_demo"
+    | "signup"
+    | "logout";
   const cookieStore = await cookies();
 
   if (live()) {
@@ -54,6 +63,140 @@ async function handlePOST(req: Request) {
     if (action === "logout") {
       const { error } = await client.auth.signOut({ scope: "local" });
       return NextResponse.json({ ok: !error }, { status: error ? 503 : 200 });
+    }
+    if (action === "login_email") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const { data, error } = await client.auth.signInWithPassword({
+        email,
+        password: String(body.password || ""),
+      });
+      if (error || !data.user) {
+        return NextResponse.json(
+          { error: "Invalid email or password." },
+          { status: 401 },
+        );
+      }
+      const db = getSupabaseServerClient()!;
+      const existing = await db
+        .from("users")
+        .select("id")
+        .eq("auth_uid", data.user.id)
+        .maybeSingle();
+      if (existing.error) {
+        return NextResponse.json(
+          { error: "Unable to load profile." },
+          { status: 503 },
+        );
+      }
+      if (!existing.data) {
+        const meta = data.user.user_metadata || {};
+        const role = meta.role === "owner" ? "owner" : "student";
+        const inserted = await db
+          .from("users")
+          .insert({
+            auth_uid: data.user.id,
+            email: data.user.email || email,
+            full_name: String(meta.full_name || "Student").slice(0, 120),
+            role,
+            department: String(meta.department || "Computer Science").slice(0, 120),
+            availability_hours_per_week: Number(meta.availability_hours_per_week || 10),
+            is_adult_confirmed: true,
+            consent_given: true,
+          })
+          .select("id")
+          .maybeSingle();
+        if (inserted.error) {
+          await client.auth.signOut({ scope: "local" });
+          return NextResponse.json(
+            { error: "Profile setup could not be completed. Use a unique email." },
+            { status: 409 },
+          );
+        }
+        const rawSkills = Array.isArray(meta.skills) ? meta.skills : [];
+        const skillIds = normalizeSkillList(rawSkills).filter((s) =>
+          VALID_SKILL_IDS.has(s),
+        );
+        if (inserted.data?.id && skillIds.length) {
+          await db.from("user_skills").insert(
+            skillIds.map((skill_id) => ({ user_id: inserted.data!.id, skill_id })),
+          );
+        }
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "signup_email") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const fullName = String(body.full_name || "").trim().slice(0, 120);
+      const role = body.role === "owner" ? "owner" : "student";
+      const department = String(body.department || "Computer Science").slice(0, 120);
+      const skillIds = normalizeSkillList(
+        Array.isArray(body.skills) ? body.skills : [],
+      ).filter((s) => VALID_SKILL_IDS.has(s));
+      const { data, error } = await client.auth.signUp({
+        email,
+        password: String(body.password || ""),
+        options: {
+          emailRedirectTo: process.env.APP_ORIGIN + "/auth/callback",
+          data: {
+            full_name: fullName,
+            role,
+            department,
+            availability_hours_per_week: Number(body.availability_hours_per_week || 12),
+            skills: skillIds,
+          },
+        },
+      });
+      if (error || !data.user) {
+        return NextResponse.json(
+          { error: error?.message || "Unable to create account." },
+          { status: 400 },
+        );
+      }
+      if (data.session) {
+        const db = getSupabaseServerClient()!;
+        const existing = await db
+          .from("users")
+          .select("id")
+          .eq("auth_uid", data.user.id)
+          .maybeSingle();
+        if (!existing.data) {
+          const inserted = await db
+            .from("users")
+            .insert({
+              auth_uid: data.user.id,
+              email,
+              full_name: fullName,
+              role,
+              department,
+              availability_hours_per_week: Number(body.availability_hours_per_week || 12),
+              is_adult_confirmed: true,
+              consent_given: true,
+            })
+            .select("id")
+            .maybeSingle();
+          if (inserted.error) {
+            await client.auth.signOut({ scope: "local" });
+            return NextResponse.json(
+              { error: "Email is already associated with another profile." },
+              { status: 409 },
+            );
+          }
+          if (inserted.data?.id && skillIds.length) {
+            await db.from("user_skills").insert(
+              skillIds.map((skill_id) => ({ user_id: inserted.data!.id, skill_id })),
+            );
+          }
+        }
+        return NextResponse.json({ ok: true, needsConfirmation: false }, { status: 201 });
+      }
+      cookieStore.set("ss_consent", "yes", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 3600,
+      });
+      return NextResponse.json({ ok: true, needsConfirmation: true }, { status: 200 });
     }
     if (action !== "oauth")
       return NextResponse.json(
