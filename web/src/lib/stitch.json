@@ -1,0 +1,127 @@
+{
+  "gnn-lab": {
+    "id": "gnn-lab",
+    "title": "Distributed Graph Neural Networks Lab",
+    "author": "Prof. Elena Vance",
+    "byline": "Prof. Elena Vance · Systems & ML · Paid Stipend ($24/hr)",
+    "photo": "elena",
+    "type": "Research Lab",
+    "domain": "Systems & ML",
+    "posted": "Posted 2h ago · 4 applicants",
+    "description": "We're speeding up subgraph sampling in PyTorch and Rust for a 12M-node citation graph paper targeting NeurIPS.",
+    "team": "3 active researchers · 1 contributor spot open",
+    "skills": [
+      "pytorch",
+      "rust",
+      "graph-ml",
+      "cuda"
+    ],
+    "minimum": 10,
+    "schedule": "10–12 hrs/wk · Fits your 12h cap",
+    "why": [
+      "Matches your PyTorch, Rust, and Graph ML work from CS 342.",
+      "Thursday 2–4 PM lab sync fits your open afternoon block.",
+      "CUDA is nice-to-have — starter kernels are already written."
+    ],
+    "location": "Gates Hall 412 · Hybrid",
+    "score": 94,
+    "parts": [
+      52,
+      28,
+      14
+    ],
+    "note": "Your CS-342 systems coursework and recent Rust repositories match 3 of 4 required competencies. CUDA is flagged as an on-ramp skill."
+  },
+  "climate-vis": {
+    "id": "climate-vis",
+    "title": "Grid-Scale Solar Forecast Explorer",
+    "author": "Devon Patel",
+    "byline": "Devon Patel · Climate Tech · 3 Academic Credits",
+    "photo": "devon",
+    "type": "Capstone",
+    "domain": "Climate Tech",
+    "posted": "Posted 5h ago · 7 applicants",
+    "description": "Building a live map dashboard that visualizes solar irradiance forecasts for the campus microgrid ops team.",
+    "team": "4 capstone members · Seeking Frontend/Viz lead",
+    "skills": [
+      "typescript",
+      "docker",
+      "postgis"
+    ],
+    "minimum": 8,
+    "schedule": "8–10 hrs/wk · Fits your 12h cap",
+    "why": [
+      "Your TypeScript and Docker experience covers our frontend and deployment stack.",
+      "Backend PostGIS data pipeline is already staffed by two seniors."
+    ],
+    "location": "Engineering Quad · Async + Fri sync",
+    "score": 88,
+    "parts": [
+      48,
+      26,
+      14
+    ],
+    "note": "Strong TypeScript and Docker alignment. The team already has a PostGIS backend lead, making your frontend focus ideal."
+  },
+  "formal-verif": {
+    "id": "formal-verif",
+    "title": "Verified Async Runtime Checker",
+    "author": "Soren Lindqvist",
+    "byline": "Soren Lindqvist · PL & Verification Group · Remote Async",
+    "photo": "soren",
+    "type": "Open Source",
+    "domain": "Formal Methods",
+    "posted": "Posted 1d ago · 2 applicants",
+    "description": "Open-source tool that catches deadlocks in Rust async executors and prints minimal reproduction traces.",
+    "team": "",
+    "skills": [
+      "rust",
+      "lean-4"
+    ],
+    "minimum": 6,
+    "schedule": "6–8 hrs/wk · Fits your 12h cap",
+    "why": [
+      "Your Rust systems repos align closely with our runtime harness.",
+      "Lean 4 proof scripts are handled by the PhD maintainers."
+    ],
+    "location": "GitHub Maintainer · Async PRs",
+    "score": 81,
+    "parts": [
+      41,
+      25,
+      15
+    ],
+    "note": "Rust systems expertise covers 70% of the runtime harness; Lean 4 proof assistant experience is optional for initial milestones."
+  },
+  "bio-seq": {
+    "id": "bio-seq",
+    "title": "Single-Cell RNA Embedding Pipeline",
+    "author": "Bio-ML Initiative",
+    "byline": "Bio-ML Initiative · Clark Center · Co-Authorship Track",
+    "photo": "elena",
+    "type": "Research Lab",
+    "domain": "Bioinformatics",
+    "posted": "Posted 2d ago · 6 applicants",
+    "description": "Reproducible PyTorch training pipeline benchmarking transformer embeddings across single-cell RNA datasets.",
+    "team": "",
+    "skills": [
+      "pytorch",
+      "docker",
+      "scanpy"
+    ],
+    "minimum": 8,
+    "schedule": "8–10 hrs/wk · Fits your 12h cap",
+    "why": [
+      "Fits your PyTorch and Docker workflow from last semester.",
+      "Wet-lab team handles Scanpy preprocessing and data cleaning."
+    ],
+    "location": "Clark Center · Wed 11 AM sync",
+    "score": 77,
+    "parts": [
+      38,
+      26,
+      13
+    ],
+    "note": "PyTorch and Docker reproducibility match cleanly; wet-lab biologists handle Scanpy preprocessing."
+  }
+}
