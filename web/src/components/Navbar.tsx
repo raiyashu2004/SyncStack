@@ -50,6 +50,7 @@ export function Navbar() {
   const [demoUsers, setDemoUsers] = useState<UserProfile[]>([]);
 
   useEffect(() => {
+    if (pathname === "/auth" || pathname.startsWith("/auth/")) return;
     let active = true;
     clientRequest("/api/auth")
       .then((r) => r.json())
@@ -115,6 +116,7 @@ export function Navbar() {
           {label}
         </Link>
       ));
+  if (pathname === "/auth" || pathname.startsWith("/auth/")) return null;
   return (
     <header
       className="mast"
