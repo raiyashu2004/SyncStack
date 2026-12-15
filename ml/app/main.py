@@ -39,6 +39,8 @@ app = FastAPI(
 
 @app.middleware("http")
 async def require_service(request: Request, call_next):
+    if request.method in {"GET", "HEAD"} and request.url.path == "/healthz":
+        return JSONResponse({"status": "ok"}, status_code=200)
     token = os.getenv("ML_SERVICE_TOKEN")
     if token:
         expected = ("Bearer " + token).encode()

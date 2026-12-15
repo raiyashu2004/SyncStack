@@ -5,6 +5,7 @@ services:
     plan: free
     dockerfilePath: ./ml/Dockerfile
     dockerContext: .
+    healthCheckPath: /healthz
     envVars:
       - key: ML_SERVICE_TOKEN
         sync: false
