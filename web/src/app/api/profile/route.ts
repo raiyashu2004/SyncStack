@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getActiveUser, saveUserProfile } from "@/lib/repo";
 import {
   getAllSkills,
+  catalogSkills,
+  unknownSkills,
   getSkillDisplayName,
   normalizeSkillList,
 } from "@/lib/taxonomy";
@@ -35,6 +37,11 @@ async function handlePATCH(req: Request) {
   if (body.id && body.id !== current.id)
     return NextResponse.json({ error: "Private profile." }, { status: 403 });
   const targetId = current.id;
+  if (body.skills && unknownSkills(body.skills).length)
+    return NextResponse.json(
+      { error: "Choose skills from the catalog." },
+      { status: 400 },
+    );
 
   const updated = await saveUserProfile(targetId, {
     full_name: body.full_name,
@@ -116,12 +123,12 @@ async function handlePOST(req: Request) {
       );
     }
 
-    const normalizedDetected = normalizeSkillList(detectedRaw);
+    const normalizedDetected = catalogSkills(detectedRaw);
     const current = await getActiveUser();
-    const mergedSkills = normalizeSkillList([
+    const mergedSkills = catalogSkills([
       ...current.skills,
       ...normalizedDetected,
-    ]);
+    ]).slice(0, 64);
     const activityBoost = Math.min(
       0.98,
       Math.max(current.past_activity_score, 0.45 + ownRepos.length * 0.06),

@@ -50,3 +50,11 @@ export function getSkillDisplayName(idOrRaw: string): string {
   const found = cachedById.get(cid);
   return found ? found.name : idOrRaw.trim();
 }
+
+// Only catalog IDs are valid foreign keys in user_skills and opening_skills.
+export function catalogSkills(values: string[]) {
+  return normalizeSkillList(values).filter(id => cachedById.has(id));
+}
+export function unknownSkills(values: string[]) {
+  return values.filter(value => !cachedById.has(normalizeSkill(value)));
+}

@@ -78,6 +78,7 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [needsConsent, setNeedsConsent] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [form, setForm] = useState({
     full_name: "",
@@ -152,15 +153,22 @@ export default function AuthPage() {
         action: "login_email",
         email: loginForm.email,
         password: loginForm.password,
+        ...(needsConsent && {
+          is_adult_confirmed: form.is_adult_confirmed,
+          consent_given: form.consent_given,
+        }),
       }),
     });
     const data = await res.json();
     setBusy(false);
     if (!res.ok) {
+      if (data.needsConsent) setNeedsConsent(true);
       setError(data.error || "Invalid email or password.");
       return;
     }
-    window.location.assign("/");
+    window.location.assign(
+      data.skillsPending ? "/profile?skills=pending" : "/",
+    );
   }
 
   async function handleEmailSignUp(e: React.FormEvent) {
@@ -209,7 +217,9 @@ export default function AuthPage() {
       setShowPassword(false);
       return;
     }
-    window.location.assign("/profile");
+    window.location.assign(
+      data.skillsPending ? "/profile?skills=pending" : "/profile",
+    );
   }
 
   async function loginDemo(userId: string) {
@@ -363,6 +373,11 @@ export default function AuthPage() {
     <section className={ui.shell}>
       <aside className={ui.cover}>
         <div>
+          {!currentUser && (
+            <Link href="/" className={ui.home}>
+              <ArrowLeft size={15} /> Browse openings
+            </Link>
+          )}
           <h2>
             Find your people.
             <br />
@@ -634,6 +649,7 @@ export default function AuthPage() {
                     {consent}
                   </>
                 )}
+                {!signup && needsConsent && consent}
                 {message}
                 <button className={ui.primary} disabled={busy}>
                   {busy

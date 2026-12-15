@@ -53,6 +53,7 @@ def form_team(
        Break ties by hybrid recommendation score.
     3. Compare against random teams and top individual matches.
     """
+    candidates = list({c.id: c for c in candidates if c.is_available and c.availability_hours_per_week > 0}.values())
     target_size = min(team_size or opening.team_size, len(candidates))
     req_skills = engine.opening_skill_set(opening)
     taxonomy = engine.taxonomy

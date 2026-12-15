@@ -31,6 +31,8 @@ export default function HealthMonitorPage() {
     longest_gap_days_90d: 12,
     avg_issue_response_hours_90d: 18,
   });
+  const [scoring, setScoring] = useState(false);
+  const [scoreError, setScoreError] = useState("");
   const [prediction, setPrediction] = useState<HealthPrediction | null>(null);
 
   useEffect(() => {
@@ -45,13 +47,17 @@ export default function HealthMonitorPage() {
   }, []);
 
   async function runSimulation() {
+    setScoring(true);
+    setScoreError("");
     const res = await clientRequest("/api/health-score", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project_id: "simulator", ...sim }),
     });
     const data = await res.json();
-    setPrediction(data);
+    setScoring(false);
+    setPrediction(res.ok ? data : null);
+    if (!res.ok) setScoreError(data.error || "Unable to score this project.");
   }
 
   return (
@@ -191,11 +197,13 @@ export default function HealthMonitorPage() {
           </div>
           <button
             type="button"
+            disabled={scoring}
             onClick={runSimulation}
             className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
           >
-            Score Project Health
+            {scoring ? "Calculating…" : "Score Project Health"}
           </button>
+          {scoreError && <p role="alert">{scoreError}</p>}
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">

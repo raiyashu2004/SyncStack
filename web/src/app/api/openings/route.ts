@@ -1,7 +1,11 @@
 import { endpoint } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { createOpeningRecord, getActiveUser, getAllData } from "@/lib/repo";
-import { normalizeSkill, normalizeSkillList } from "@/lib/taxonomy";
+import {
+  normalizeSkill,
+  normalizeSkillList,
+  unknownSkills,
+} from "@/lib/taxonomy";
 
 async function handleGET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -91,6 +95,17 @@ async function handlePOST(req: Request) {
     );
   }
 
+  const unknown = unknownSkills(body.required_skills ?? []);
+  if (unknown.length)
+    return NextResponse.json(
+      {
+        error:
+          "Unrecognized skills: " +
+          unknown.join(", ") +
+          ". Use skills from the profile catalog.",
+      },
+      { status: 400 },
+    );
   const opening = await createOpeningRecord(current, {
     project_id: project.id,
     project_title: project.title,

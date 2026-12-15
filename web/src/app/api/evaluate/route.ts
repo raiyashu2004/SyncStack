@@ -7,6 +7,8 @@ import type { MethodName } from "@/lib/types";
 async function handleGET(req: Request) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action") || "benchmark";
+  if (!["benchmark", "blind-mix"].includes(action))
+    return NextResponse.json({error:"Unknown evaluation action."},{status:400});
   const data = await getAllData("evaluate");
   const current = await getActiveUser();
 
@@ -37,7 +39,7 @@ async function handleGET(req: Request) {
 
   try {
     const report = await evaluateRatings(
-      data.users.filter((u) => u.consent_given),
+      data.users.filter((u) => u.consent_given && u.is_adult_confirmed),
       data.openings.filter((o) => o.approval_status === "approved"),
       data.ratings,
       5,

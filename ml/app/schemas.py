@@ -174,10 +174,10 @@ class TeamFormationResponse(BaseModel):
 class HealthPredictRequest(BaseModel):
     project_id: str
     age_days: int = Field(ge=0)
-    push_events_90d: int | None = None
-    active_contributors_90d: int | None = None
-    longest_gap_days_90d: float | None = None
-    avg_issue_response_hours_90d: float | None = None
+    push_events_90d: int | None = Field(default=None, ge=0)
+    active_contributors_90d: int | None = Field(default=None, ge=0)
+    longest_gap_days_90d: float | None = Field(default=None, ge=0, le=90)
+    avg_issue_response_hours_90d: float | None = Field(default=None, ge=0)
 
 
 class HealthReason(BaseModel):

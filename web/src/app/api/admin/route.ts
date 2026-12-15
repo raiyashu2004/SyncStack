@@ -9,7 +9,6 @@ import {
 } from "@/lib/repo";
 import { checkMlHealth } from "@/lib/ml-client";
 
-
 async function handleGET() {
   const data = await getAllData("admin");
   const mlStatus = await checkMlHealth();
@@ -47,6 +46,18 @@ async function handlePOST(req: Request) {
     );
   }
 
+  const directory = await getAllData();
+  const targets =
+    body.target_type === "project"
+      ? directory.projects
+      : body.target_type === "user"
+        ? directory.users
+        : directory.openings;
+  if (!targets.some((t) => t.id === body.target_id))
+    return NextResponse.json(
+      { error: "Report target not found." },
+      { status: 404 },
+    );
   const report = await createReportRecord(
     current.id,
     (["project", "opening", "user"].includes(body.target_type)

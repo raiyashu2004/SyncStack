@@ -17,6 +17,10 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("skills") === "pending")
+      setError(
+        "Your account was created, but skills could not be imported. Add them below and save.",
+      );
     clientRequest("/api/profile")
       .then((r) => r.json())
       .then((d) => {
@@ -38,6 +42,10 @@ export default function ProfilePage() {
   function addSkill(raw: string) {
     if (!user || !raw.trim()) return;
     const id = normalizeSkill(raw);
+    if (!taxonomy.some((t) => t.id === id)) {
+      setError("Choose a skill from the suggestions.");
+      return;
+    }
     if (user.skills.includes(id)) {
       setError("That skill is already on your profile.");
       return;
@@ -239,7 +247,7 @@ export default function ProfilePage() {
             <input
               type="number"
               min={0}
-              max={60}
+              max={80}
               value={user.availability_hours_per_week}
               onChange={(e) =>
                 setUser({

@@ -8,8 +8,12 @@ import {
   writeStore,
 } from "@/lib/store";
 import { getAllData, getActiveUser } from "@/lib/repo";
-import { getSupabaseServerClient } from "@/lib/supabase";
-import { getAllSkills, normalizeSkillList } from "@/lib/taxonomy";
+import { ensureProfile } from "@/lib/onboarding";
+import {
+  getAllSkills,
+  normalizeSkillList,
+  unknownSkills,
+} from "@/lib/taxonomy";
 import { live, sessionClient, Unauthorized } from "@/lib/session";
 
 const VALID_SKILL_IDS = new Set(getAllSkills().map((s) => s.id));
@@ -23,7 +27,11 @@ async function handleGET() {
       if (!(e instanceof Unauthorized)) throw e;
     }
     return NextResponse.json({
-      currentUser: currentUser && { id: currentUser.id, full_name: currentUser.full_name, role: currentUser.role },
+      currentUser: currentUser && {
+        id: currentUser.id,
+        full_name: currentUser.full_name,
+        role: currentUser.role,
+      },
       supabaseConfigured: true,
       supabaseDbActive: true,
       demoUsers: [],
@@ -32,7 +40,7 @@ async function handleGET() {
   const currentUser = await getCurrentUser();
   const data = readStore();
   const demoUsers = [
- data.users.find(u=>u.id==="demo-maya"),
+    data.users.find((u) => u.id === "demo-maya"),
     data.users.find((u) => u.email.startsWith("yashu")) || data.users[0],
     data.users.find((u) => u.email.startsWith("aarav")) || data.users[1],
     data.users.find((u) => u.role === "owner"),
@@ -43,7 +51,9 @@ async function handleGET() {
     currentUser,
     supabaseConfigured: false,
     supabaseDbActive: false,
-    demoUsers: demoUsers.flatMap((u) => u ? [{ id: u.id, full_name: u.full_name, role: u.role }] : []),
+    demoUsers: demoUsers.flatMap((u) =>
+      u ? [{ id: u.id, full_name: u.full_name, role: u.role }] : [],
+    ),
   });
 }
 
@@ -57,6 +67,19 @@ async function handlePOST(req: Request) {
     | "signup"
     | "logout";
   const cookieStore = await cookies();
+  if (action === "signup" || action === "signup_email") {
+    const unknown = unknownSkills(body.skills ?? []);
+    if (unknown.length)
+      return NextResponse.json(
+        {
+          error:
+            "Unrecognized skills: " +
+            unknown.join(", ") +
+            ". Remove them or leave skills blank to choose from suggestions later.",
+        },
+        { status: 400 },
+      );
+  }
 
   if (live()) {
     const client = await sessionClient();
@@ -65,7 +88,9 @@ async function handlePOST(req: Request) {
       return NextResponse.json({ ok: !error }, { status: error ? 503 : 200 });
     }
     if (action === "login_email") {
-      const email = String(body.email || "").trim().toLowerCase();
+      const email = String(body.email || "")
+        .trim()
+        .toLowerCase();
       const { data, error } = await client.auth.signInWithPassword({
         email,
         password: String(body.password || ""),
@@ -76,59 +101,45 @@ async function handlePOST(req: Request) {
           { status: 401 },
         );
       }
-      const db = getSupabaseServerClient()!;
-      const existing = await db
-        .from("users")
-        .select("id")
-        .eq("auth_uid", data.user.id)
-        .maybeSingle();
-      if (existing.error) {
+      try {
+        const ready = await ensureProfile(
+          data.user,
+          body.is_adult_confirmed === true && body.consent_given === true,
+        );
+        if (ready)
+          return NextResponse.json({
+            ok: true,
+            skillsPending: ready === "skills_pending",
+          });
+      } catch {
+        await client.auth.signOut({ scope: "local" });
         return NextResponse.json(
-          { error: "Unable to load profile." },
+          { error: "Could not load your profile. Please try again." },
           { status: 503 },
         );
       }
-      if (!existing.data) {
-        const meta = data.user.user_metadata || {};
-        const role = meta.role === "owner" ? "owner" : "student";
-        const inserted = await db
-          .from("users")
-          .insert({
-            auth_uid: data.user.id,
-            email: data.user.email || email,
-            full_name: String(meta.full_name || "Student").slice(0, 120),
-            role,
-            department: String(meta.department || "Computer Science").slice(0, 120),
-            availability_hours_per_week: Number(meta.availability_hours_per_week || 10),
-            is_adult_confirmed: true,
-            consent_given: true,
-          })
-          .select("id")
-          .maybeSingle();
-        if (inserted.error) {
-          await client.auth.signOut({ scope: "local" });
-          return NextResponse.json(
-            { error: "Profile setup could not be completed. Use a unique email." },
-            { status: 409 },
-          );
-        }
-        const rawSkills = Array.isArray(meta.skills) ? meta.skills : [];
-        const skillIds = normalizeSkillList(rawSkills).filter((s) =>
-          VALID_SKILL_IDS.has(s),
-        );
-        if (inserted.data?.id && skillIds.length) {
-          await db.from("user_skills").insert(
-            skillIds.map((skill_id) => ({ user_id: inserted.data!.id, skill_id })),
-          );
-        }
-      }
-      return NextResponse.json({ ok: true });
+      await client.auth.signOut({ scope: "local" });
+      return NextResponse.json(
+        {
+          needsConsent: true,
+          error:
+            "Confirm your age and matching preferences to finish setting up your profile.",
+        },
+        { status: 403 },
+      );
     }
     if (action === "signup_email") {
-      const email = String(body.email || "").trim().toLowerCase();
-      const fullName = String(body.full_name || "").trim().slice(0, 120);
+      const email = String(body.email || "")
+        .trim()
+        .toLowerCase();
+      const fullName = String(body.full_name || "")
+        .trim()
+        .slice(0, 120);
       const role = body.role === "owner" ? "owner" : "student";
-      const department = String(body.department || "Computer Science").slice(0, 120);
+      const department = String(body.department || "Computer Science").slice(
+        0,
+        120,
+      );
       const skillIds = normalizeSkillList(
         Array.isArray(body.skills) ? body.skills : [],
       ).filter((s) => VALID_SKILL_IDS.has(s));
@@ -141,53 +152,42 @@ async function handlePOST(req: Request) {
             full_name: fullName,
             role,
             department,
-            availability_hours_per_week: Number(body.availability_hours_per_week || 12),
+            availability_hours_per_week: Number(
+              body.availability_hours_per_week ?? 12,
+            ),
             skills: skillIds,
           },
         },
       });
       if (error || !data.user) {
         return NextResponse.json(
-          { error: error?.message || "Unable to create account." },
+          {
+            error:
+              "Unable to create account. Check your details or try signing in.",
+          },
           { status: 400 },
         );
       }
       if (data.session) {
-        const db = getSupabaseServerClient()!;
-        const existing = await db
-          .from("users")
-          .select("id")
-          .eq("auth_uid", data.user.id)
-          .maybeSingle();
-        if (!existing.data) {
-          const inserted = await db
-            .from("users")
-            .insert({
-              auth_uid: data.user.id,
-              email,
-              full_name: fullName,
-              role,
-              department,
-              availability_hours_per_week: Number(body.availability_hours_per_week || 12),
-              is_adult_confirmed: true,
-              consent_given: true,
-            })
-            .select("id")
-            .maybeSingle();
-          if (inserted.error) {
-            await client.auth.signOut({ scope: "local" });
-            return NextResponse.json(
-              { error: "Email is already associated with another profile." },
-              { status: 409 },
-            );
-          }
-          if (inserted.data?.id && skillIds.length) {
-            await db.from("user_skills").insert(
-              skillIds.map((skill_id) => ({ user_id: inserted.data!.id, skill_id })),
-            );
-          }
+        try {
+          const ready = await ensureProfile(data.user, true);
+          return NextResponse.json(
+            {
+              ok: true,
+              needsConfirmation: false,
+              skillsPending: ready === "skills_pending",
+            },
+            { status: 201 },
+          );
+        } catch {
+          await client.auth.signOut({ scope: "local" });
+          return NextResponse.json(
+            {
+              error: "Could not complete profile setup. Try signing in again.",
+            },
+            { status: 503 },
+          );
         }
-        return NextResponse.json({ ok: true, needsConfirmation: false }, { status: 201 });
       }
       cookieStore.set("ss_consent", "yes", {
         httpOnly: true,
@@ -196,7 +196,10 @@ async function handlePOST(req: Request) {
         path: "/",
         maxAge: 3600,
       });
-      return NextResponse.json({ ok: true, needsConfirmation: true }, { status: 200 });
+      return NextResponse.json(
+        { ok: true, needsConfirmation: true },
+        { status: 200 },
+      );
     }
     if (action !== "oauth")
       return NextResponse.json(
@@ -286,7 +289,8 @@ async function handlePOST(req: Request) {
       email,
       full_name: fullName,
       role: (body.role === "owner" ? "owner" : "student") as
-        "student" | "owner",
+        | "student"
+        | "owner",
       department: String(body.department || "Computer Science"),
       graduation_year: Number(body.graduation_year || 2027),
       bio: String(body.bio || ""),
@@ -295,7 +299,7 @@ async function handlePOST(req: Request) {
       github_repo_summaries: [] as string[],
       skills: normSkills,
       availability_hours_per_week: Number(
-        body.availability_hours_per_week || 10,
+        body.availability_hours_per_week ?? 10,
       ),
       is_available: true,
       past_activity_score: 0.6,

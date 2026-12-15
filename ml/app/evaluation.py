@@ -45,7 +45,7 @@ def ndcg_at_k(relevances: list[int], k: int) -> float:
 def _split_users(user_ids: list[str]) -> tuple[set[str], set[str]]:
     sorted_ids = sorted(set(user_ids))
     if len(sorted_ids) <= 1:
-        return set(sorted_ids), set(sorted_ids)
+        return set(), set(sorted_ids)
     mid = max(1, len(sorted_ids) // 2)
     return set(sorted_ids[:mid]), set(sorted_ids[mid:])
 
@@ -109,7 +109,7 @@ def evaluate_methods(
         (0.50, 0.30, 0.10, 0.10),
         (0.30, 0.35, 0.20, 0.15),
     ]
-    for w_emb, w_skill, w_avail, w_act in candidate_grids:
+    for w_emb, w_skill, w_avail, w_act in (candidate_grids if tune_users else []):
         ndcgs = []
         for uid in tune_users:
             rows = precomputed.get(uid, [])

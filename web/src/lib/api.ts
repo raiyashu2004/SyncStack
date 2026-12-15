@@ -36,6 +36,8 @@ const schemas: Record<string, z.ZodType> = {
     }),
     z.object({
       action: z.literal("login_email"),
+      is_adult_confirmed: z.boolean().optional(),
+      consent_given: z.boolean().optional(),
       email: z.email().max(254),
       password: z.string().min(8).max(128),
     }),
@@ -117,7 +119,7 @@ const schemas: Record<string, z.ZodType> = {
   }),
   "evaluate:POST": z.object({
     target_opening_id: id,
-    source_methods: z.array(method).min(1).max(4).optional(),
+    source_methods: z.array(method).min(1).max(4).refine(values => new Set(values).size === values.length).optional(),
     method_name: method.optional(),
     shown_rank: integer(1, 1000).optional(),
     relevance_score: integer(0, 2),

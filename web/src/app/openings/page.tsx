@@ -228,7 +228,7 @@ export default function OpeningsPage() {
                 <input
                   type="number"
                   min={1}
-                  max={10}
+                  max={12}
                   value={form.team_size}
                   onChange={(e) =>
                     setForm({ ...form, team_size: Number(e.target.value) })
@@ -238,7 +238,7 @@ export default function OpeningsPage() {
                 />
                 <input
                   type="number"
-                  min={2}
+                  min={1}
                   max={40}
                   value={form.min_hours_per_week}
                   onChange={(e) =>

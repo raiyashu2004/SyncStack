@@ -41,6 +41,7 @@ export default function OpeningDetailPage({
   const [coverNote, setCoverNote] = useState("");
   const [reportReason, setReportReason] = useState("");
   const [showReport, setShowReport] = useState(false);
+  const [withdrawId, setWithdrawId] = useState("");
   const [applicants, setApplicants] = useState<ApplicantRow[]>([]);
   const [recStudents, setRecStudents] = useState<RecommendedStudentItem[]>([]);
   const [method, setMethod] = useState<MethodName>("hybrid");
@@ -93,7 +94,12 @@ export default function OpeningDetailPage({
         if (!active) return;
         setRecStudents(d.items || []);
         setRankingState(
-          d.error || (d.items?.length ? "" : "No matching students yet."),
+          d.error ||
+            (!d.items?.length
+              ? "No matching students yet."
+              : d.simplified
+                ? "Showing basic matches while detailed matching is offline."
+                : ""),
         );
       });
     return () => {
@@ -110,21 +116,22 @@ export default function OpeningDetailPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ opening_id: id, cover_note: coverNote }),
     });
-    setBusy(false);
     const data = await res.json();
     if (!res.ok) {
+      setBusy(false);
       setError(data.error || "Could not submit application.");
       return;
     }
     setCoverNote("");
     setNotice("Application submitted!");
     await loadAll();
+    setBusy(false);
     router.refresh();
   }
 
   async function updateAppStatus(
     appId: string,
-    status: "accepted" | "rejected",
+    status: "accepted" | "rejected" | "withdrawn",
   ) {
     setBusy(true);
     setError("");
@@ -134,13 +141,15 @@ export default function OpeningDetailPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: appId, status }),
     });
-    setBusy(false);
     if (!res.ok) {
+      setBusy(false);
       setError((await res.json()).error || "Review failed.");
       return;
     }
+    setWithdrawId("");
     setNotice("Application " + status + ".");
     await loadAll();
+    setBusy(false);
     router.refresh();
   }
 
@@ -298,6 +307,8 @@ export default function OpeningDetailPage({
               </h2>
               <textarea
                 required
+                aria-label="Application note"
+                maxLength={5000}
                 rows={4}
                 value={coverNote}
                 onChange={(e) => setCoverNote(e.target.value)}
@@ -344,6 +355,43 @@ export default function OpeningDetailPage({
                       </span>
                     </div>
                     <p className="mt-1 text-slate-600">{a.cover_note}</p>
+                    {!reviewer &&
+                      a.status === "pending" &&
+                      (withdrawId === a.id ? (
+                        <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                          <p role="status">
+                            Withdraw this application? You cannot apply to this
+                            opening again.
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="rounded-lg border px-3 py-2"
+                              disabled={busy}
+                              onClick={() => setWithdrawId("")}
+                            >
+                              Keep application
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded-lg bg-red-600 px-3 py-2 text-white"
+                              disabled={busy}
+                              onClick={() => updateAppStatus(a.id, "withdrawn")}
+                            >
+                              Confirm withdrawal
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mt-3 font-semibold underline"
+                          disabled={busy}
+                          onClick={() => setWithdrawId(a.id)}
+                        >
+                          Withdraw application
+                        </button>
+                      ))}
                     {reviewer && a.status === "pending" && (
                       <div className="mt-2 flex gap-2">
                         <button
@@ -412,7 +460,9 @@ export default function OpeningDetailPage({
                   {item.student?.department} ·{" "}
                   {item.student?.availability_hours_per_week} hrs/wk
                 </div>
-                <p className="mt-2 text-xs text-slate-600">{skillSummary(item)}</p>
+                <p className="mt-2 text-xs text-slate-600">
+                  {skillSummary(item)}
+                </p>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {item.matched_skills.map((s) => (
                     <span

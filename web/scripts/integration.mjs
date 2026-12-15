@@ -28,7 +28,7 @@ globalThis.fetch=(url,...opts)=>{
    const {project_id}=JSON.parse(opts[0].body);
    return Promise.resolve(Response.json({project_id, eligible:true, health_score:81, reasons:[]}));
  }
- if(String(url).startsWith("https://api.github.com/users/"))return Promise.resolve(Response.json([{name:"demo",description:null,language:"Python",topics:["ts"],fork:false,stargazers_count:1},{name:"fork",fork:true}]));
+ if(String(url).startsWith("https://api.github.com/users/"))return Promise.resolve(Response.json([{name:"demo",description:null,language:"Python",topics:["ts","repo-topic-outside-catalog"],fork:false,stargazers_count:1},{name:"fork",fork:true}]));
  return original(url,...opts);
 };`,
 );
@@ -100,7 +100,7 @@ try {
     }
   }
   const { demoUsers } = await request("auth", 200);
-  assert.ok(demoUsers.every(u => !("email" in u) && !("bio" in u)));
+  assert.ok(demoUsers.every((u) => !("email" in u) && !("bio" in u)));
   const admin = demoUsers.find((u) => u.role === "admin");
   const opening = (await request("openings", 200)).openings.find(
     (o) => o.status === "open" && o.approval_status === "approved",
@@ -112,6 +112,14 @@ try {
     consent_given: true,
     is_adult_confirmed: true,
   };
+  await request("auth", 400, { ...signup, consent_given: false });
+  await request("auth", 400, { ...signup, is_adult_confirmed: false });
+  await request("auth", 400, { ...signup, skills: ["not-in-catalog"] });
+  await request("auth", 400, {
+    action: "login_email",
+    email: signup.email,
+    password: "short",
+  });
   const student = (await request("auth", 201, signup)).user;
   await request("auth", 409, signup);
   await request("admin", 403);
@@ -121,6 +129,36 @@ try {
     { kind: "project", id: opening.project_id, status: "approved" },
     "PATCH",
   );
+  await request("profile", 400, { skills: ["not-in-catalog"] }, "PATCH");
+  await request("admin", 404, {
+    target_type: "project",
+    target_id: "missing",
+    reason: "Test",
+  });
+  await request("recommend?mode=students", 400);
+  await request("evaluate?action=unknown", 400);
+  await request("recommend?mode=invalid", 400);
+  await request("recommend?topK=0", 400);
+  await request("recommend?studentId=" + admin.id, 403);
+  const ranked = await request("recommend?method=embeddings&topK=2", 200);
+  assert.equal(ranked.simplified, true);
+  assert.equal(ranked.items.length, 2);
+  assert.equal(ranked.student.email, undefined);
+  const directory = await request("projects?directory=1", 200);
+  assert.ok(
+    directory.projects.length &&
+      directory.projects.every((p) => !("health" in p)),
+  );
+  await request("evaluate", 400, {
+    target_opening_id: opening.id,
+    source_methods: ["hybrid", "hybrid"],
+    relevance_score: 1,
+  });
+  await request("team", 404, { opening_id: "missing" });
+  await request("health-score", 400, {
+    age_days: 91,
+    longest_gap_days_90d: 91,
+  });
   await request("profile", 403, { id: admin.id, bio: "test" }, "PATCH");
   await request("profile", 400, { availability_hours_per_week: 100 }, "PATCH");
   await request("profile", 403, { bio: "test" }, "PATCH", {
@@ -159,8 +197,14 @@ try {
   const login = (userId) =>
     request("auth", 200, { action: "login_demo", userId });
   // The recommendation engine is offline, but health prediction is available.
-  const ready = await request("projects?healthFor=proj-001&healthFor=proj-002", 200);
-  assert.deepEqual(ready.projects.map(p => p.health.health_score), [81, 81]);
+  const ready = await request(
+    "projects?healthFor=proj-001&healthFor=proj-002",
+    200,
+  );
+  assert.deepEqual(
+    ready.projects.map((p) => p.health.health_score),
+    [81, 81],
+  );
   const incomplete = await request("health-score", 200, { age_days: 120 });
   assert.match(incomplete.message, /incomplete/);
   const healthQuery = "projects?healthFor=" + encodeURIComponent(project.id);
@@ -190,6 +234,12 @@ try {
   await request("applications", 200, accept, "PATCH");
   await request("applications", 409, accept, "PATCH");
   await login(student.id);
+  await request("openings", 400, {
+    project_id: project.id,
+    title: "Unknown",
+    description: "Test",
+    required_skills: ["not-in-catalog"],
+  });
   await request("openings", 201, {
     project_id: project.id,
     title: "Approved project role",
@@ -293,6 +343,19 @@ try {
     { id: other.application.id, status: "rejected" },
     "PATCH",
   );
+  const ownMatches = await request("recommend?topK=50", 200);
+  assert.ok(ownMatches.items.every((i) => i.opening.owner_id !== student.id));
+  await login(demoUsers[1].id);
+  const pending = (
+    await request("applications", 201, { opening_id: posted.opening.id })
+  ).application;
+  const withdrawal = { id: pending.id, status: "withdrawn" };
+  await login(student.id);
+  await request("applications", 403, withdrawal, "PATCH");
+  await login(demoUsers[1].id);
+  await request("applications", 200, withdrawal, "PATCH");
+  await request("applications", 409, withdrawal, "PATCH");
+  await request("applications", 409, { opening_id: posted.opening.id });
   await request("auth", 200, { action: "logout" });
   assert.equal((await request("auth", 200)).currentUser, null);
   console.log(checks + " isolated API checks passed");

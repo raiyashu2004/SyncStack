@@ -40,7 +40,7 @@ async function batchEmbed(texts) {
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return data.embeddings || null;
+    return data.model_name === "sentence-transformers:all-MiniLM-L6-v2" && data.dimensions === 384 ? data.embeddings : null;
   } catch {
     return null;
   }
@@ -91,6 +91,7 @@ async function main() {
     owner_id: toUuid(p.owner_id),
     title: p.title,
     summary: p.summary,
+    skills: p.skills || [],
     description: p.description,
     category: p.category,compensation:p.compensation??null,
     repo_url: p.repo_url,
@@ -141,7 +142,7 @@ async function main() {
       created_at: a.created_at,
     })),
     { onConflict: "opening_id,applicant_id" }
-  );
+  ).throwOnError();
 
   await sb.from("ratings").upsert(
     seed.ratings.map((r) => ({
@@ -154,7 +155,7 @@ async function main() {
       created_at: r.created_at,
     })),
     { onConflict: "rater_user_id,target_opening_id,method_name" }
-  );
+  ).throwOnError();
 
   await sb.from("reports").upsert(
     seed.reports.map((rep) => ({
@@ -168,7 +169,7 @@ async function main() {
       created_at: rep.created_at,
     })),
     { onConflict: "id" }
-  );
+  ).throwOnError();
 
   await sb.from("sus_responses").upsert(
     seed.sus_responses.map((s) => ({
@@ -180,10 +181,10 @@ async function main() {
       created_at: s.created_at,
     })),
     { onConflict: "id" }
-  );
+  ).throwOnError();
 
   console.log("6/6 Generating all-MiniLM-L6-v2 embeddings into pgvector...");
-  const userTexts = seed.users.map((u) => `${u.full_name}\n${u.department}\n${u.bio}\nSkills: ${u.skills.join(", ")}`);
+  const userTexts = seed.users.map((u) => `${u.department}\n${u.bio}\nSkills: ${u.skills.join(", ")}`);
   const openingTexts = seed.openings.map((o) => `${o.title}\n${o.opening_type}\n${o.description}\nSkills: ${o.required_skills.join(", ")}`);
   const [userVecs, openingVecs] = await Promise.all([batchEmbed(userTexts), batchEmbed(openingTexts)]);
 

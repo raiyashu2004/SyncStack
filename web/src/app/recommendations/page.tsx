@@ -26,7 +26,7 @@ const METHODS: { id: MethodName; label: string }[] = [
 export default function RecommendationsPage() {
   const [method, setMethod] = useState<MethodName>("hybrid");
   const [student, setStudent] = useState<UserProfile | null>(null);
-  const [, setBackend] = useState("");
+  const [simplified, setSimplified] = useState(false);
   const [items, setItems] = useState<EnrichedRec[]>([]);
   const health = useProjectHealth(
     items.flatMap((i) => (i.opening ? [i.opening.project_id] : [])),
@@ -44,7 +44,7 @@ export default function RecommendationsPage() {
         if (!active) return;
         setError(d.error || "");
         setStudent(d.student || null);
-        setBackend(d.embedding_backend || "");
+        setSimplified(Boolean(d.simplified));
         setItems(d.items || []);
       })
       .finally(() => {
@@ -88,7 +88,6 @@ export default function RecommendationsPage() {
               <span className="text-sm font-semibold text-slate-900">
                 {m.label}
               </span>
-
             </div>
           </button>
         ))}
@@ -102,6 +101,13 @@ export default function RecommendationsPage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {!items.length && <p>No open roles to recommend yet.</p>}
+          {simplified && !!items.length && (
+            <p role="status">
+              Showing a basic match based on skills, availability and activity
+              while detailed matching is offline.
+            </p>
+          )}
           {items.map((item, idx) => {
             const o = item.opening;
             if (!o) return null;
@@ -137,7 +143,9 @@ export default function RecommendationsPage() {
                       {(item.score * 100).toFixed(1)}%
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {matchLabels[method]}
+                      {simplified && method !== "tag_overlap"
+                        ? "Basic match"
+                        : matchLabels[method]}
                     </div>
                   </div>
                 </div>
@@ -150,9 +158,13 @@ export default function RecommendationsPage() {
                 </div>
                 <p className="mt-2 rounded-lg bg-indigo-50/60 px-3 py-2 text-xs font-medium text-indigo-950">
                   {skillSummary(item)}{" "}
-                  {student && (student.availability_hours_per_week >= o.min_hours_per_week
-                    ? `Fits your weekly availability. Minimum commitment is ${o.min_hours_per_week} hrs/week.`
-                    : `Needs ${o.min_hours_per_week} hours a week. You have ${student.availability_hours_per_week} available.`)}
+                  {student &&
+                    (!student.is_available
+                      ? "You’ve paused new team suggestions."
+                      : student.availability_hours_per_week >=
+                          o.min_hours_per_week
+                        ? `Fits your weekly availability. Minimum commitment is ${o.min_hours_per_week} hrs/week.`
+                        : `Needs ${o.min_hours_per_week} hours a week. You have ${student.availability_hours_per_week} available.`)}
                 </p>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -172,17 +184,32 @@ export default function RecommendationsPage() {
                   ))}
                 </div>
 
-                <details className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium text-indigo-700">Match details</summary>
-                  <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                    {Object.entries({ ...matchLabels, availability: "Weekly availability", activity: "Activity" }).map(([key, label]) => (
-                      <div key={key} className="flex justify-between gap-2">
-                        <dt>{label}</dt>
-                        <dd className="font-semibold tabular-nums">{Math.round(item.breakdown[key as keyof typeof item.breakdown] * 100)}%</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
+                {!simplified && (
+                  <details className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                    <summary className="cursor-pointer font-medium text-indigo-700">
+                      Match details
+                    </summary>
+                    <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                      {Object.entries({
+                        ...matchLabels,
+                        availability: "Weekly availability",
+                        activity: "Activity",
+                      }).map(([key, label]) => (
+                        <div key={key} className="flex justify-between gap-2">
+                          <dt>{label}</dt>
+                          <dd className="font-semibold tabular-nums">
+                            {Math.round(
+                              item.breakdown[
+                                key as keyof typeof item.breakdown
+                              ] * 100,
+                            )}
+                            %
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                )}
               </div>
             );
           })}

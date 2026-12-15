@@ -199,3 +199,54 @@ def test_internal_token(monkeypatch):
 
 def test_batch_limit():
     assert client.post("/embed", json={"texts": ["sample"] * 257}).status_code == 422
+
+
+def test_health_probe_does_not_require_private_token(monkeypatch):
+    monkeypatch.setenv("ML_SERVICE_TOKEN", "x" * 40)
+    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.post("/health/predict", json={"age_days": 90, "project_id": "a"}).status_code == 401
+
+
+def test_health_boundaries():
+    body = dict(project_id="edge", age_days=90, push_events_90d=0,
+                active_contributors_90d=0, longest_gap_days_90d=90,
+                avg_issue_response_hours_90d=0)
+    assert client.post("/health/predict", json=body).json()["eligible"]
+    for field in ("push_events_90d", "active_contributors_90d", "longest_gap_days_90d", "avg_issue_response_hours_90d"):
+        partial = client.post("/health/predict", json={**body, field: None}).json()
+        assert not partial["eligible"] and "incomplete" in partial["message"]
+        assert client.post("/health/predict", json={**body, field: -1}).status_code == 422
+    assert client.post("/health/predict", json={**body, "longest_gap_days_90d": 91}).status_code == 422
+
+
+def test_empty_and_single_rater_splits():
+    from app.evaluation import _split_users
+    assert _split_users([]) == (set(), set())
+    assert _split_users(["one"]) == (set(), {"one"})
+    train, test = _split_users(["one", "two", "one", "three"])
+    assert train.isdisjoint(test) and len(train | test) == 3
+
+
+def test_empty_vocabulary_offline(monkeypatch):
+    from app.recommender import EmbeddingEngine
+    monkeypatch.setenv("SYNCSTACK_DISABLE_ST_DOWNLOAD", "1")
+    result = EmbeddingEngine().encode(["", "the", " "])
+    assert result.shape == (3, 384) and not result.any()
+
+
+def test_empty_team_and_paused_candidates():
+    for candidates in ([], [{**_sample_students()[0], "is_available": False}],
+                       [{**_sample_students()[1], "availability_hours_per_week": 0}]):
+        response = client.post("/team/form", json={"candidates": candidates, "opening": _sample_openings()[0]})
+        assert response.status_code == 200
+        assert response.json()["team"] == []
+
+
+def test_blind_mix_is_unique_and_ranked():
+    response = client.post("/evaluate/blind-mix", json={
+        "student": _sample_students()[0], "openings": _sample_openings(), "seed": 42})
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert len(items) == len(_sample_openings())
+    assert len({item["opening_id"] for item in items}) == len(items)
+    assert all(set(item["source_methods"]) == {"tag_overlap", "tfidf", "embeddings", "hybrid"} for item in items)

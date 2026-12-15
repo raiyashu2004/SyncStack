@@ -109,7 +109,8 @@ export async function recommendOpeningsForStudent(
     if (!res.ok) throw new Error(`ML service returned ${res.status}`);
     return await res.json();
   } catch {
-    return fallbackTagOverlapRecommend(student, openings, method);
+    const fallback = fallbackTagOverlapRecommend(student, openings, method);
+    return { ...fallback, items: fallback.items.slice(0, topK) };
   }
 }
 

@@ -18,6 +18,8 @@ async function handlePOST(req: Request) {
 
   const candidates = data.users.filter(
     (u) =>
+      u.is_adult_confirmed &&
+      u.availability_hours_per_week > 0 &&
       u.consent_given &&
       u.is_available &&
       u.id !== opening.owner_id &&
@@ -30,20 +32,26 @@ async function handlePOST(req: Request) {
       body.team_size,
     );
     const names = new Map(candidates.map((u) => [u.id, u.full_name]));
-    const team = result.team.flatMap((member: {
-      student_id: string;
-      added_skills: string[];
-      recommendation_score: number;
-      availability_hours_per_week: number;
-    }) => {
-      const full_name = names.get(member.student_id);
-      return full_name ? [{
-        full_name,
-        added_skills: member.added_skills,
-        recommendation_score: member.recommendation_score,
-        availability_hours_per_week: member.availability_hours_per_week,
-      }] : [];
-    });
+    const team = result.team.flatMap(
+      (member: {
+        student_id: string;
+        added_skills: string[];
+        recommendation_score: number;
+        availability_hours_per_week: number;
+      }) => {
+        const full_name = names.get(member.student_id);
+        return full_name
+          ? [
+              {
+                full_name,
+                added_skills: member.added_skills,
+                recommendation_score: member.recommendation_score,
+                availability_hours_per_week: member.availability_hours_per_week,
+              },
+            ]
+          : [];
+      },
+    );
     return NextResponse.json({
       team,
       required_skills: result.required_skills,

@@ -31,3 +31,24 @@ The automated API suite runs against a disposable copy of the built demo. The da
 ## Paid projects
 
 Apply migration 004 before deploying the web and ML changes. Historical internship records retain their original database values and appear as general projects until a project owner confirms payment. New paid posts require compensation text, which is shown to applicants. The platform does not verify payments or transfer funds. Demo amounts are fictional and labelled Sample.
+
+## Vercel and Render
+
+Set Vercel's web root to web. Use separate staging and production values for APP_ORIGIN, Supabase keys and the ML connection. Configure Render from render.yaml with the repository root as Docker context. For the existing deployment the web origin is [SyncStack](https://syncstack-one.vercel.app) and ML_SERVICE_URL is [the Render service](https://syncstack-ml.onrender.com). Coordinate token changes and rebuild the web app when public configuration changes. Run the repository verification separately from the hosting provider's standard build.
+
+For email signup, configure Supabase email confirmation, delivery and redirect allowlists. Test a new address in staging and verify that skills and weekly hours survive verification. Try a used link and a different browser. Check that a missing consent record requires confirmation and that existing profiles retain their settings.
+
+## Diagnosing missing project health
+
+1. Verify that you are signed in. Check the directory request separately from the healthFor request in the browser network panel. Record status and elapsed time without copying cookies or personal data.
+2. For a young project, wait for the 90-day window. For incomplete records, check all four metrics in the API guide. A repository URL alone cannot populate them. Do not substitute zeros.
+3. For a service error, check [Render liveness](https://syncstack-ml.onrender.com/healthz). A 200 only confirms the process is up. Use the simulator with the sample API payload to exercise the authenticated prediction path. Inspect sanitized web and service logs for timeouts or rejected credentials. Compare secret versions in the deployment dashboards without printing their values.
+4. The prediction request has a 12-second timeout. Allow the retry cycle during a cold start. If a warm process fails, check URL, token, service memory and compatible request schema. Verify the directory remains visible during recovery.
+
+## Incident response and data handling
+
+Limit access to profile records, application notes, moderation history, ratings and survey comments. Never put a real database export into the fixtures. Exclude personal data, vectors, tokens and auth URLs from issue reports. Define retention and deletion responsibilities before collecting research data. Include linked records, embeddings, logs, backups and local browser saves in a deletion review.
+
+For unintended disclosure, restrict the affected route, preserve restricted incident evidence, rotate affected credentials and invalidate affected sessions. Check the time window and affected records with the service owner. Verify access boundaries again with separate accounts before reopening.
+
+For a regression, record the deployment IDs and schema level. Roll back Vercel and Render to compatible known-good builds. Check migration compatibility first. Avoid dropping live tables or replaying seed data. For data corruption restore a backup into an isolated database, reconcile intervening writes and validate counts, permissions and application states before switching traffic. Recheck authentication, a listing, a prediction and a moderation event after recovery.

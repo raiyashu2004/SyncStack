@@ -19,6 +19,8 @@ async function handleGET(req: Request) {
   const current = await getActiveUser();
 
   if (
+    !["openings", "students"].includes(mode) ||
+    (mode === "students" && !openingId) ||
     !Number.isInteger(topK) ||
     topK < 1 ||
     topK > 50 ||
@@ -44,7 +46,13 @@ async function handleGET(req: Request) {
         { status: 403 },
       );
     const candidates = data.users.filter(
-      (u) => u.consent_given && u.is_available && u.role !== 'admin' && u.id !== opening.owner_id,
+      (u) =>
+        u.is_adult_confirmed &&
+        u.consent_given &&
+        u.is_available &&
+        u.availability_hours_per_week > 0 &&
+        u.role !== "admin" &&
+        u.id !== opening.owner_id,
     );
     const result = await recommendStudentsForOpening(
       opening,
@@ -54,12 +62,7 @@ async function handleGET(req: Request) {
     );
     const userMap = new Map(
       candidates.map(
-        ({
-          id,
-          full_name,
-          department,
-          availability_hours_per_week,
-        }) => [
+        ({ id, full_name, department, availability_hours_per_week }) => [
           id,
           { id, full_name, department, availability_hours_per_week },
         ],
@@ -67,6 +70,7 @@ async function handleGET(req: Request) {
     );
     return NextResponse.json({
       method: result.method,
+      simplified: result.embedding_backend?.startsWith("ts-fallback") ?? false,
       items: result.items.map((item) => ({
         ...item,
         student: userMap.get(item.target_id),
@@ -77,8 +81,17 @@ async function handleGET(req: Request) {
   const targetStudent = studentId
     ? data.users.find((u) => u.id === studentId) || current
     : current;
+  const approvedProjects = new Set(
+    data.projects
+      .filter((p) => p.approval_status === "approved")
+      .map((p) => p.id),
+  );
   const approvedOpenings = data.openings.filter(
-    (o) => o.approval_status === "approved" && o.status === "open",
+    (o) =>
+      approvedProjects.has(o.project_id) &&
+      o.owner_id !== current.id &&
+      o.approval_status === "approved" &&
+      o.status === "open",
   );
   const result = await recommendOpeningsForStudent(
     targetStudent,
@@ -89,8 +102,13 @@ async function handleGET(req: Request) {
   const openingMap = new Map(approvedOpenings.map((o) => [o.id, o]));
 
   return NextResponse.json({
-    student: { full_name: targetStudent.full_name, availability_hours_per_week: targetStudent.availability_hours_per_week },
+    student: {
+      full_name: targetStudent.full_name,
+      is_available: targetStudent.is_available,
+      availability_hours_per_week: targetStudent.availability_hours_per_week,
+    },
     method: result.method,
+    simplified: result.embedding_backend?.startsWith("ts-fallback") ?? false,
     items: result.items.map((item) => ({
       ...item,
       opening: openingMap.get(item.target_id),

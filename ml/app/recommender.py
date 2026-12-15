@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from threading import Lock
 import logging
 import os
 import random
@@ -31,11 +32,16 @@ class EmbeddingEngine:
 
     def __init__(self, model_name: str = "all-MiniLM-L6-v2") -> None:
         self.model_name = model_name
+        self._load_lock = Lock()
         self._model = None
         self._backend_name = "uninitialized"
         self._cache: dict[str, np.ndarray] = {}
 
     def _load_model(self) -> None:
+        with self._load_lock:
+            self._initialize()
+
+    def _initialize(self) -> None:
         if self._backend_name != "uninitialized":
             return
         if os.environ.get("SYNCSTACK_DISABLE_ST_DOWNLOAD") == "1":
@@ -79,7 +85,12 @@ class EmbeddingEngine:
 
         # Fallback: normalized TF-IDF matrix if sentence-transformers cannot load offline
         vec = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
-        mat = vec.fit_transform(texts).toarray().astype(np.float32)
+        try:
+            mat = vec.fit_transform(texts).toarray().astype(np.float32)
+        except ValueError as exc:
+            if "empty vocabulary" not in str(exc):
+                raise
+            return np.zeros((len(texts), 384), dtype=np.float32)
         norms = np.linalg.norm(mat, axis=1, keepdims=True)
         norms[norms == 0] = 1.0
         return mat / norms

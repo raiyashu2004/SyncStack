@@ -16,7 +16,7 @@ import type {
   UserProfile,
 } from "./types";
 
-const ML_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8001";
+const ML_URL = process.env.ML_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://127.0.0.1:8001";
 
 export const isSupabaseDbActive = live;
 
@@ -34,9 +34,9 @@ async function syncEmbeddingToSupabase(
       body: JSON.stringify({ texts: [text] }),
     });
     if (!res.ok) return;
-    const data = (await res.json()) as { embeddings: number[][] };
+    const data = (await res.json()) as { embeddings: number[][]; model_name: string };
     const vec = data.embeddings?.[0];
-    if (!vec) return;
+    if (vec?.length !== 384 || data.model_name !== "sentence-transformers:all-MiniLM-L6-v2") return;
     await sb.from("embeddings").upsert(
       {
         entity_type: entityType,
@@ -343,7 +343,7 @@ export async function saveUserProfile(
     await syncEmbeddingToSupabase(
       "user",
       fullUser.id,
-      `${fullUser.full_name}\n${fullUser.department}\n${fullUser.bio}\nSkills: ${fullUser.skills.join(", ")}`,
+      `${fullUser.department}\n${fullUser.bio}\nSkills: ${fullUser.skills.join(", ")}`,
     );
   }
   return fullUser;
