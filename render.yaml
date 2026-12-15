@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: syncstack-ml
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ml/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ML_SERVICE_TOKEN
+        sync: false

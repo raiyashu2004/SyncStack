@@ -1,0 +1,11 @@
+.git/
+web/
+docs/
+supabase/
+ml/.venv/
+ml/.env
+ml/.pytest_cache/
+ml/**/__pycache__/
+*.pyc
+shared/seed_data.json
+.DS_Store
