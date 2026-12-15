@@ -23,28 +23,44 @@ export function useProjectHealth(ids: string[]) {
     const batch: string[] = JSON.parse(pending);
     if (!batch.length) return;
     const controller = new AbortController();
-    const params = new URLSearchParams();
-    batch.forEach((id) => params.append("healthFor", id));
-    async function load() {
+    let timer: number | undefined;
+    const delays = [10000, 25000];
+    async function load(ids: string[], attempt: number) {
+      const params = new URLSearchParams();
+      ids.forEach((id) => params.append("healthFor", id));
       const entries: Record<string, Entry> = Object.fromEntries(
-        batch.map((id) => [id, null]),
+        ids.map((id) => [id, null]),
       );
+      let retry: string[] = [];
       try {
         const res = await fetch("/api/projects?" + params, {
           signal: controller.signal,
         });
         if (res.ok) {
           const { projects } = (await res.json()) as { projects: Summary[] };
-          for (const project of projects) entries[project.id] = project;
-        }
+          for (const project of projects) {
+            entries[project.id] = project;
+            if (project.health.retryable) retry.push(project.id);
+          }
+        } else if (res.status >= 500) retry = ids;
       } catch {
-        /* Keep listings usable when the health service is offline. */
+        retry = ids;
       }
-      if (!controller.signal.aborted)
-        setScores((previous) => ({ ...previous, ...entries }));
+      if (controller.signal.aborted) return;
+      if (retry.length && attempt < delays.length) {
+        for (const id of retry) delete entries[id];
+        timer = window.setTimeout(() => void load(retry, attempt + 1), delays[attempt]);
+      }
+      Object.assign(completed, entries);
+      if (timer === undefined || !retry.length || attempt >= delays.length)
+        setScores((previous) => ({ ...previous, ...completed }));
     }
-    void load();
-    return () => controller.abort();
+    const completed: Record<string, Entry> = {};
+    void load(batch, 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, [pending]);
   return scores;
 }
@@ -79,6 +95,11 @@ export function HealthBadge({ project }: { project: Entry }) {
     </span>
   );
 }
+export function RecoverHealth({ id }: { id: string }) {
+  const scores = useProjectHealth([id]);
+  return <HealthPanel project={scores[id]} />;
+}
+
 export function HealthPanel({ project }: { project: Entry }) {
   const { text, tone, score, label } = describe(project);
   return (

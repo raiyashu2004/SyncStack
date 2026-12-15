@@ -145,6 +145,7 @@ export interface HealthReason {
 }
 
 export interface HealthPrediction {
+  retryable?: boolean;
   project_id: string;
   eligible: boolean;
   message: string;

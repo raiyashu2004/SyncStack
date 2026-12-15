@@ -244,7 +244,7 @@ export async function predictProjectHealth(
     longest_gap_days_90d: number | null;
     avg_issue_response_hours_90d: number | null;
   },
-  batch?: { offline: boolean },
+  batch?: { offline: boolean; retryable?: boolean },
 ): Promise<HealthPrediction> {
   const unavailable = (message: string): HealthPrediction => ({
     project_id: payload.project_id, eligible: false, message, reasons: [],
@@ -257,7 +257,14 @@ export async function predictProjectHealth(
     return unavailable("First-90-day repository metrics are incomplete.");
 
   const offline = unavailable("Project health is temporarily unavailable. Try again later.");
-  if (batch?.offline) return offline;
+  if (batch?.offline) return { ...offline, retryable: batch.retryable };
+  function failure(retryable: boolean) {
+    if (batch) {
+      batch.offline = true;
+      batch.retryable = retryable;
+    }
+    return { ...offline, retryable };
+  }
   try {
     if (process.env.VERCEL && !process.env.ML_SERVICE_URL?.trim())
       throw new Error("Missing ML_SERVICE_URL");
@@ -268,9 +275,9 @@ export async function predictProjectHealth(
       cache: "no-store",
     }, 12000);
     if (!res.ok) {
-      if (batch && res.status !== 422) batch.offline = true;
+
       console.warn("Project health HTTP status", res.status);
-      return offline;
+      return res.status === 422 ? offline : failure(res.status >= 500 || res.status === 408);
     }
     const prediction = await res.json();
     if (typeof prediction?.eligible !== "boolean" ||
@@ -284,8 +291,7 @@ export async function predictProjectHealth(
         ["Missing ML_SERVICE_URL", "ML transport not configured", "Invalid prediction"].includes(reason)
           ? reason : error instanceof Error ? error.name : "Network error");
     }
-    if (batch) batch.offline = true;
-    return offline;
+    return failure(error instanceof Error && ["TimeoutError", "AbortError", "TypeError", "SyntaxError"].includes(error.name));
   }
 }
 

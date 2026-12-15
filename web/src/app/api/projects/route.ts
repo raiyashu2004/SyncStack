@@ -34,6 +34,13 @@ async function handleGET(req: Request) {
       { status: 400 },
     );
   if (healthIds.size) projects = projects.filter((p) => healthIds.has(p.id));
+  const countOpenings = (id: string) => data.openings.filter(
+    (o) => o.project_id === id && o.status === "open" && o.approval_status === "approved",
+  ).length;
+  if (!healthIds.size && searchParams.get("directory") === "1")
+    return NextResponse.json({
+      projects: projects.map((p) => ({ ...p, openCount: countOpenings(p.id) })),
+    });
   // Score directly. The recommendation model can be cold even when scoring is ready.
   const batch = { offline: false };
   const enriched = [];
@@ -52,13 +59,7 @@ async function handleGET(req: Request) {
           batch,
         );
         if (healthIds.size) return { id: p.id, age_days: p.age_days, health };
-        const openCount = data.openings.filter(
-          (o) =>
-            o.project_id === p.id &&
-            o.status === "open" &&
-            o.approval_status === "approved",
-        ).length;
-        return { ...p, health, openCount };
+        return { ...p, health, openCount: countOpenings(p.id) };
       }),
     );
     enriched.push(...chunk);

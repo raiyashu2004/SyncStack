@@ -1,3 +1,4 @@
+import { RecoverHealth } from "@/components/ProjectHealth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Activity, ArrowLeft, Clock, ExternalLink } from "lucide-react";
@@ -93,7 +94,7 @@ export default async function ProjectDetailPage({
           </h2>
         </div>
 
-        {!health.eligible ? (
+        {health.retryable ? <RecoverHealth id={project.id} /> : !health.eligible ? (
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
             <Clock className="h-4 w-4 shrink-0 text-slate-500" />
             <span>{health.message}</span>

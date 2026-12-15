@@ -6,17 +6,17 @@ import { PayField } from "@/components/PayField";
 import { getSkillDisplayName } from "@/lib/taxonomy";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { HealthPanel } from "@/components/ProjectHealth";
+import { HealthPanel, useProjectHealth } from "@/components/ProjectHealth";
 import { ArrowUpRight, Users, Plus } from "lucide-react";
-import type { HealthPrediction, ProjectRecord } from "@/lib/types";
+import type { ProjectRecord } from "@/lib/types";
 
 type EnrichedProject = ProjectRecord & {
-  health: HealthPrediction;
   openCount: number;
 };
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<EnrichedProject[]>([]);
+  const health = useProjectHealth(projects.map((p) => p.id));
   const [category, setCategory] = useState("all");
   const params = useSearchParams();
   const [creating, setCreating] = useState(false);
@@ -46,7 +46,7 @@ export default function ProjectsPage() {
     setLoading(true);
     setFailed(false);
     try {
-      const res = await clientRequest(`/api/projects?category=${cat}`);
+      const res = await clientRequest(`/api/projects?directory=1&category=${cat}`);
       const data = await res.json();
       if (!res.ok) throw new Error();
       if (current === request.current) setProjects(data.projects || []);
@@ -271,7 +271,7 @@ export default function ProjectsPage() {
                   <span className="tag">+{p.skills.length - 4}</span>
                 )}
               </div>
-              <HealthPanel project={p} />
+              <HealthPanel project={health[p.id]} />
               <footer className="spread divider">
                 <span>{p.age_days} days old</span>
                 <b>
