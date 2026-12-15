@@ -1,0 +1,362 @@
+.shell {
+  margin: clamp(8px, 5vh, 64px) auto;
+  max-width: 1010px;
+  background: white;
+  border: 1px solid #d9dcea;
+  border-radius: 22px;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  box-shadow: 0 14px 44px #1a245509;
+  overflow: hidden;
+}
+.cover {
+  background: #111c2d;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(32px, 4vw, 56px) 0 20px;
+}
+.cover > div {
+  padding-inline: clamp(24px, 3.5vw, 48px);
+}
+.cover h2 {
+  font: 700 clamp(30px, 3.8vw, 45px) / 1.09 var(--title);
+  letter-spacing: -0.045em;
+}
+.cover em {
+  color: #a2f5d8;
+  font-style: normal;
+}
+.cover p {
+  color: #d8def1;
+  line-height: 1.55;
+  font-size: 16px;
+  margin-top: 20px;
+  max-width: 35ch;
+}
+.cover > svg {
+  width: 100%;
+  margin-block: auto;
+}
+.panel {
+  width: 100%;
+  max-width: 510px;
+  margin: auto;
+  padding: 44px clamp(26px, 4vw, 58px);
+  font-size: 14px;
+  min-width: 0;
+}
+.panel h1 {
+  font: 700 34px/1.15 var(--title);
+  letter-spacing: -1.1px;
+  margin-bottom: 8px;
+}
+.panel .sub {
+  color: var(--copy);
+  margin-bottom: 26px;
+}
+.panel button,
+.panel a {
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.panel button:disabled {
+  opacity: 0.6;
+}
+.sub button,
+.back {
+  color: var(--action);
+}
+.sub button:hover,
+.back:hover {
+  text-decoration: underline;
+}
+.back,
+.exit button,
+.consent legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.back {
+  margin-bottom: 22px;
+}
+.providers,
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pair {
+  grid-template-columns: minmax(0, 1.6fr) minmax(116px, 1fr);
+}
+.providers button,
+.primary,
+.secondary,
+.demo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  border: 1px solid #ccd1e0;
+  border-radius: 9px;
+  width: 100%;
+}
+.primary {
+  color: white;
+  background: var(--action);
+  border-color: transparent;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.primary:hover {
+  background: #21128f;
+}
+.providers button:hover,
+.secondary:hover,
+.demo button:hover {
+  background: var(--tint);
+  border-color: #b3abef;
+}
+.or {
+  margin: 22px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #575d72;
+  font-size: 13px;
+}
+.or:before,
+.or:after {
+  content: "";
+  height: 1px;
+  background: #e1e4ef;
+  flex: 1;
+}
+.panel form,
+.demo {
+  display: grid;
+  gap: 16px;
+}
+.panel label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+}
+.panel input:not([type="checkbox"]),
+.panel select {
+  width: 100%;
+  border: 1px solid #c6cbdd;
+  border-radius: 9px;
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 10px 12px;
+  margin-top: 6px;
+}
+.panel input::placeholder {
+  color: #6c7285;
+}
+.panel input:focus,
+.panel select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.input {
+  position: relative;
+  margin-top: 6px;
+}
+.panel .input input:not([type="checkbox"]) {
+  margin: 0;
+  padding-inline: 40px 44px;
+}
+.input > svg,
+.input button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #626980;
+}
+.input > svg {
+  left: 14px;
+  pointer-events: none;
+}
+.input button {
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.consent {
+  margin: 12px 0 0;
+  min-width: 0;
+}
+.consent legend {
+  font-weight: 600;
+}
+.consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  color: var(--copy);
+  line-height: 1.5;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.error,
+.notice {
+  font-size: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff1ed;
+  color: #932436;
+}
+.notice {
+  background: #e3fbef;
+  color: #005137;
+}
+.identity,
+.demo button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.identity {
+  margin: 24px 0 30px;
+  padding: 18px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.identity strong {
+  font-size: 18px;
+}
+.identity p,
+.demo small,
+.exit small {
+  display: block;
+  font-size: 13px;
+  color: #555c70;
+  font-weight: 400;
+}
+.identity > span,
+.demo span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--inverse);
+  color: #a2f5d8;
+  width: 50px;
+  height: 50px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.secondary {
+  margin-top: 12px;
+}
+.exit {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid #e1e4ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.exit button {
+  color: #a82339;
+  min-height: 44px;
+}
+.exit button:hover {
+  text-decoration: underline;
+}
+.demo {
+  gap: 10px;
+}
+.demo button {
+  justify-content: start;
+  text-align: left;
+  padding: 10px 14px;
+}
+.demo span {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.demo svg {
+  margin-left: auto;
+}
+@media (max-width: 850px) {
+  .shell {
+    grid-template-columns: 40% 60%;
+  }
+  .cover p {
+    font-size: 14px;
+  }
+  .panel {
+    padding: 32px 26px;
+  }
+}
+@media (max-width: 700px) {
+  .shell {
+    display: block;
+    max-width: 480px;
+    border-radius: 16px;
+    margin: 4px auto;
+  }
+  .cover {
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    gap: 0;
+    min-height: 102px;
+  }
+  .cover > div {
+    padding: 18px 0 18px 20px;
+  }
+  .cover p {
+    display: none;
+  }
+  .cover > svg {
+    width: 34%;
+  }
+  .cover h2 {
+    font-size: clamp(20px, 5.8vw, 27px);
+  }
+  .panel {
+    padding: 28px 20px;
+  }
+  .panel h1 {
+    font-size: 28px;
+  }
+  .panel input:not([type="checkbox"]),
+  .panel select {
+    font-size: 16px;
+  }
+  .providers button {
+    gap: 6px;
+  }
+}
+@media (max-width: 400px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .identity {
+    padding: 12px;
+  }
+  .panel {
+    padding-inline: 16px;
+  }
+}

@@ -1,25 +1,31 @@
 "use client";
 import { clientRequest } from "@/lib/client-request";
 
+import ui from "./access.module.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Check,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  UserRound,
   Lock,
   LogOut,
   Mail,
   ShieldCheck,
-  Sparkles,
-  UserPlus,
 } from "lucide-react";
 
 import type { UserProfile } from "@/lib/types";
 
 function GitHubIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-4 w-4 fill-current"
+    >
       <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12c0 4.64 3.01 8.58 7.18 9.97.52.1.72-.22.72-.5v-1.78c-2.92.63-3.54-1.41-3.54-1.41-.48-1.21-1.17-1.53-1.17-1.53-.95-.65.07-.64.07-.64 1.05.08 1.61 1.08 1.61 1.08.94 1.6 2.46 1.14 3.06.87.09-.68.37-1.14.67-1.4-2.33-.27-4.78-1.17-4.78-5.19 0-1.15.41-2.08 1.08-2.82-.11-.27-.47-1.33.1-2.78 0 0 .88-.28 2.89 1.08a10 10 0 0 1 5.26 0c2.01-1.36 2.89-1.08 2.89-1.08.57 1.45.21 2.51.1 2.78.67.74 1.08 1.67 1.08 2.82 0 4.03-2.46 4.92-4.8 5.18.38.33.72.97.72 1.96v2.9c0 .28.19.61.73.5A10.51 10.51 0 0 0 22.5 12C22.5 6.2 17.8 1.5 12 1.5Z" />
     </svg>
   );
@@ -62,6 +68,9 @@ function getInitials(name: string) {
 
 export default function AuthPage() {
   const router = useRouter();
+  const [provider, setProvider] = useState<"github" | "google" | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [supabaseReady, setSupabaseReady] = useState<boolean | null>(null);
   const [demoUsers, setDemoUsers] = useState<UserProfile[]>([]);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -78,13 +87,14 @@ export default function AuthPage() {
     graduation_year: 2027,
     role: "student",
     github_username: "",
-    skillsText: "Python, TypeScript, React",
+    skillsText: "",
     availability_hours_per_week: 12,
     is_adult_confirmed: false,
     consent_given: false,
   });
 
   useEffect(() => {
+    setSignedOut(new URLSearchParams(location.search).has("signed-out"));
     if (location.search.includes("oauth_failed")) {
       setError("Sign in failed. Please retry or use email sign in.");
     }
@@ -108,7 +118,9 @@ export default function AuthPage() {
     setError("");
     setNotice("");
     if (!consentAccepted) {
-      setError("Please confirm the two privacy and age checkboxes below first.");
+      setError(
+        "Please confirm the two privacy and age checkboxes below first.",
+      );
       return;
     }
     setBusy(true);
@@ -193,6 +205,8 @@ export default function AuthPage() {
       );
       setMode("signin");
       setLoginForm({ email: form.email, password: "" });
+      setForm({ ...form, password: "" });
+      setShowPassword(false);
       return;
     }
     window.location.assign("/profile");
@@ -258,636 +272,449 @@ export default function AuthPage() {
       body: JSON.stringify({ action: "logout" }),
     });
     setBusy(false);
-    if (r.ok) window.location.replace("/auth");
+    if (r.ok) window.location.replace("/auth?signed-out");
     else setError("Sign out failed. Try again.");
   }
 
-  const consentPanel = (
-    <div className="why space-y-2.5 text-xs text-slate-700">
-      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-        <ShieldCheck className="h-4 w-4 text-indigo-700" />
-        Privacy &amp; Research Consent
-      </div>
-      <label className="flex cursor-pointer items-start gap-2.5">
+  const signup = mode === "signup";
+  const changeView = (next: typeof mode, social: typeof provider = null) => {
+    setProvider(social);
+    setMode(next);
+    setShowPassword(false);
+    setError("");
+    setNotice("");
+    setSignedOut(false);
+    setLoginForm((prev) => ({ ...prev, password: "" }));
+    setForm((prev) => ({
+      ...prev,
+      password: "",
+      is_adult_confirmed: false,
+      consent_given: false,
+    }));
+  };
+  const consent = (
+    <fieldset className={ui.consent}>
+      <legend>
+        <ShieldCheck size={16} /> Privacy and consent
+      </legend>
+      <label>
         <input
+          required
           type="checkbox"
           checked={form.is_adult_confirmed}
           onChange={(e) =>
             setForm({ ...form, is_adult_confirmed: e.target.checked })
           }
-          className="mt-0.5 h-4 w-4 rounded border-slate-300"
         />
-        <span>
-          I confirm that I am 18 years or older (student or researcher).
-        </span>
+        I’m 18 or older.
       </label>
-      <label className="flex cursor-pointer items-start gap-2.5">
+      <label>
         <input
+          required
           type="checkbox"
           checked={form.consent_given}
           onChange={(e) =>
             setForm({ ...form, consent_given: e.target.checked })
           }
-          className="mt-0.5 h-4 w-4 rounded border-slate-300"
         />
-        <span>
-          I agree to skill-based project matching and anonymized recommendation
-          evaluation. When available, my name, skills, department, and weekly
-          hours may appear in team suggestions.
-        </span>
+        I agree to profile matching and evaluation of recommendations. When I’m
+        available, my name, skills, department and weekly hours may appear in
+        team suggestions.
       </label>
+    </fieldset>
+  );
+  const message = (
+    <>
+      {error && (
+        <p className={ui.error} role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className={ui.notice} role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+  const fields = signup ? form : loginForm;
+  const providerName = provider === "github" ? "GitHub" : "Google";
+  const providers = (
+    <div className={ui.providers}>
+      <button disabled={busy} onClick={() => changeView(mode, "google")}>
+        <GoogleIcon />
+        Google
+      </button>
+      <button disabled={busy} onClick={() => changeView(mode, "github")}>
+        <GitHubIcon />
+        GitHub
+      </button>
     </div>
   );
-
+  const roleName = (role: string) =>
+    role === "owner"
+      ? "Project owner"
+      : role === "admin"
+        ? "Administrator"
+        : role === "mentor"
+          ? "Mentor"
+          : "Student";
   return (
-    <div className="mx-auto max-w-5xl py-4">
-      <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left editorial showcase matching SyncStack design language */}
-        <aside className="space-y-4 lg:col-span-5">
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-[#111c2d] text-slate-100 shadow-xs">
-            <div className="space-y-4 p-6">
-              <span className="inline-flex items-center gap-1.5 rounded bg-[#1d2b44] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#c3c0ff]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Skill-Aware Collaboration
-              </span>
-              <h1 className="text-2xl font-bold leading-tight tracking-tight text-white">
-                Find the right project, research paper, or build team.
-              </h1>
-              <p className="text-sm leading-relaxed text-slate-300">
-                SyncStack pairs canonical skill normalization with semantic
-                embeddings so students and research leads match transparently by
-                skills, availability, and project activity.
-              </p>
-
-              {/* Mini sample match card matching SyncStack .listing + .tag aesthetics */}
-              <div className="rounded-xl border border-slate-700/80 bg-[#18263d] p-4 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-white">
-                    Graph Neural Nets for Code Review
-                  </span>
-                  <span className="rounded bg-[#d3f9e4] px-2 py-0.5 font-semibold text-[#005137]">
-                    92% Match
-                  </span>
-                </div>
-                <p className="mt-1.5 text-slate-300">
-                  Matches PyTorch, Graph ML, and 12 hrs/wk availability.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {["PyTorch", "Graph ML", "TypeScript", "Healthy · 86"].map(
-                    (chip) => (
-                      <span
-                        key={chip}
-                        className="rounded bg-[#223250] px-2 py-0.5 font-medium text-[#dce2ff]"
-                      >
-                        {chip}
-                      </span>
-                    ),
-                  )}
-                </div>
+    <section className={ui.shell}>
+      <aside className={ui.cover}>
+        <div>
+          <h2>
+            Find your people.
+            <br />
+            <em>Build together.</em>
+          </h2>
+          <p>
+            Explore paid projects, join research teams and find collaborators
+            who share your interests.
+          </p>
+        </div>
+        <StackDiagram />
+      </aside>
+      <div className={ui.panel}>
+        {supabaseReady === null ? (
+          <>
+            <h1>
+              {error ? "Can’t load your account" : "Checking your account…"}
+            </h1>
+            {message}
+            {error && (
+              <button className={ui.primary} onClick={() => location.reload()}>
+                Try again
+              </button>
+            )}
+          </>
+        ) : currentUser ? (
+          <>
+            <h1>Your account</h1>
+            <div className={ui.identity}>
+              <span>{getInitials(currentUser.full_name)}</span>
+              <div>
+                <strong>{currentUser.full_name}</strong>
+                <p>{roleName(currentUser.role)}</p>
               </div>
             </div>
-
-            <div className="grid grid-cols-3 divide-x divide-slate-700/70 border-t border-slate-700/70 bg-[#0d1624] px-4 py-3 text-center text-xs">
-              <div>
-                <div className="font-bold text-white">48</div>
-                <div className="text-slate-400">Canonical skills</div>
-              </div>
-              <div>
-                <div className="font-bold text-white">4</div>
-                <div className="text-slate-400">Ranking methods</div>
-              </div>
-              <div>
-                <div className="font-bold text-white">MiniLM</div>
-                <div className="text-slate-400">384-d semantic</div>
-              </div>
+            <Link className={ui.primary} href="/">
+              Browse openings <ArrowRight size={17} />
+            </Link>
+            <Link className={ui.secondary} href="/profile">
+              <UserRound size={16} /> Edit profile
+            </Link>
+            {message}
+            <div className={ui.exit}>
+              <button disabled={busy} onClick={handleLogout}>
+                <LogOut size={16} />
+                {busy ? "Signing out…" : "Sign out"}
+              </button>
+              <small>On this device</small>
             </div>
-          </div>
-        </aside>
-
-        {/* Right authentication card */}
-        <section className="lg:col-span-7">
-          {supabaseReady === null ? (
-            <div
-              role="status"
-              className="rounded-xl border border-slate-200 bg-white p-8 shadow-xs"
+          </>
+        ) : provider ? (
+          <>
+            <button
+              className={ui.back}
+              disabled={busy}
+              onClick={() => changeView(mode)}
             >
-              <div className="h-6 w-40 animate-pulse rounded bg-slate-100" />
-              <div className="mt-4 h-4 w-72 animate-pulse rounded bg-slate-100" />
-              <div className="mt-6 h-32 animate-pulse rounded-lg bg-slate-100" />
-            </div>
-          ) : currentUser ? (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-              <div className="banner flex items-center justify-between">
-                <span>SIGNED IN</span>
-                <span className="uppercase">{currentUser.role}</span>
-              </div>
-              <div className="space-y-5 p-6">
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="face h-14 w-14 text-lg">
-                    {getInitials(currentUser.full_name)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-xl font-bold text-slate-900">
-                      {currentUser.full_name}
-                    </h2>
-                    <p className="text-sm text-slate-600">
-                      {currentUser.email || "Verified SyncStack Member"}
-                    </p>
-                  </div>
-                  <span className="tag uppercase">{currentUser.role}</span>
+              <ArrowLeft size={16} />
+              Back
+            </button>
+            <h1>Continue with {providerName}</h1>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleOAuth(provider);
+              }}
+            >
+              {consent}
+              {message}
+              <button className={ui.primary} disabled={busy}>
+                {provider === "github" ? <GitHubIcon /> : <GoogleIcon />}
+                {busy ? "Connecting…" : "Continue with " + providerName}
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <h1>
+              {signup
+                ? "Create your account"
+                : signedOut
+                  ? "You’re signed out"
+                  : "Welcome back"}
+            </h1>
+            <p className={ui.sub}>
+              {signup ? "Already a member?" : "New to SyncStack?"}{" "}
+              <button
+                disabled={busy}
+                onClick={() => changeView(signup ? "signin" : "signup")}
+              >
+                {signup ? "Sign in" : "Create an account"}
+              </button>
+            </p>
+            {supabaseReady && (
+              <>
+                {providers}
+                <div className={ui.or}>
+                  or {signup ? "sign up" : "sign in"} with email
                 </div>
-
-                {currentUser.skills?.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {currentUser.skills.slice(0, 6).map((skill) => (
-                      <span key={skill} className="tag">
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {error && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-                  >
-                    {error}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
-                  <Link
-                    href="/"
-                    className="primary inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95"
-                  >
-                    Browse Openings
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/profile"
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                  >
-                    Edit Profile
-                  </Link>
+              </>
+            )}
+            {!supabaseReady && !signup ? (
+              <div className={ui.demo}>
+                <strong>Choose a demo account</strong>
+                {demoUsers.map((u) => (
                   <button
-                    type="button"
+                    key={u.id}
                     disabled={busy}
-                    onClick={handleLogout}
-                    className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    onClick={() => loginDemo(u.id)}
                   >
-                    <LogOut className="h-4 w-4" />
-                    Sign out
+                    <span>{getInitials(u.full_name)}</span>
+                    <div>
+                      {u.full_name}
+                      <small>{roleName(u.role)}</small>
+                    </div>
+                    <ArrowRight size={16} />
                   </button>
-                </div>
+                ))}
+                {message}
               </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+            ) : (
+              <form
+                key={mode}
+                onSubmit={
+                  signup
+                    ? supabaseReady
+                      ? handleEmailSignUp
+                      : handleDemoSignup
+                    : handleEmailSignIn
+                }
+              >
+                {signup && (
+                  <label>
+                    Full name
+                    <input
+                      required
+                      autoComplete="name"
+                      maxLength={128}
+                      value={form.full_name}
+                      onChange={(e) =>
+                        setForm({ ...form, full_name: e.target.value })
+                      }
+                    />
+                  </label>
+                )}
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-                    {mode === "signin"
-                      ? "Sign in to SyncStack"
-                      : "Create your builder profile"}
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {supabaseReady
-                      ? mode === "signin"
-                        ? "Access your matches, team builder, and project workspace."
-                        : "Set up your skills and availability to discover matched teams."
-                      : "Choose a demo persona or register a local evaluation profile."}
-                  </p>
+                  <label htmlFor="access-email">Email address</label>
+                  <div className={ui.input}>
+                    <Mail size={17} />
+                    <input
+                      id="access-email"
+                      type="email"
+                      autoComplete="username"
+                      placeholder="you@example.com"
+                      required
+                      maxLength={254}
+                      value={fields.email}
+                      onChange={(e) =>
+                        signup
+                          ? setForm({ ...form, email: e.target.value })
+                          : setLoginForm({
+                              ...loginForm,
+                              email: e.target.value,
+                            })
+                      }
+                    />
+                  </div>
                 </div>
-
-                {/* Editorial tab pills matching Feed .tabs */}
-                <div
-                  role="tablist"
-                  aria-label="Authentication mode"
-                  className="tabs inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === "signin"}
-                    onClick={() => {
-                      setMode("signin");
-                      setError("");
-                      setNotice("");
-                    }}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                      mode === "signin"
-                        ? "bg-[#111c2d] text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === "signup"}
-                    onClick={() => {
-                      setMode("signup");
-                      setError("");
-                      setNotice("");
-                    }}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                      mode === "signup"
-                        ? "bg-[#111c2d] text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Create account
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-                >
-                  {error}
-                </div>
-              )}
-
-              {notice && (
-                <div
-                  role="status"
-                  className="mt-5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-                >
-                  <Check className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{notice}</span>
-                </div>
-              )}
-
-              {supabaseReady ? (
-                <div className="mt-6 space-y-6">
-                  {mode === "signin" ? (
-                    <form onSubmit={handleEmailSignIn} className="space-y-4">
-                      <div>
-                        <label className="text-xs font-semibold text-slate-700">
-                          Email address
-                        </label>
-                        <div className="relative mt-1">
-                          <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                          <input
-                            required
-                            type="email"
-                            autoComplete="email"
-                            value={loginForm.email}
-                            onChange={(e) =>
-                              setLoginForm({
-                                ...loginForm,
-                                email: e.target.value,
-                              })
-                            }
-                            placeholder="you@university.edu"
-                            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-700">
-                          Password
-                        </label>
-                        <div className="relative mt-1">
-                          <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                          <input
-                            required
-                            type="password"
-                            minLength={8}
-                            autoComplete="current-password"
-                            value={loginForm.password}
-                            onChange={(e) =>
-                              setLoginForm({
+                {supabaseReady && (
+                  <div>
+                    <label htmlFor="access-pass">Password</label>
+                    <div className={ui.input}>
+                      <Lock size={17} />
+                      <input
+                        id="access-pass"
+                        required
+                        type={showPassword ? "text" : "password"}
+                        placeholder={
+                          signup
+                            ? "At least 8 characters"
+                            : "Enter your password"
+                        }
+                        autoComplete={
+                          signup ? "new-password" : "current-password"
+                        }
+                        minLength={8}
+                        maxLength={128}
+                        value={fields.password}
+                        onChange={(e) =>
+                          signup
+                            ? setForm({ ...form, password: e.target.value })
+                            : setLoginForm({
                                 ...loginForm,
                                 password: e.target.value,
                               })
-                            }
-                            placeholder="At least 8 characters"
-                            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
-                          />
-                        </div>
-                      </div>
-
+                        }
+                      />
                       <button
-                        type="submit"
-                        disabled={busy}
-                        className="w-full rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                        type="button"
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        onClick={() => setShowPassword(!showPassword)}
                       >
-                        {busy ? "Signing in…" : "Sign in"}
+                        {showPassword ? (
+                          <EyeOff size={17} />
+                        ) : (
+                          <Eye size={17} />
+                        )}
                       </button>
-                    </form>
-                  ) : (
-                    <form onSubmit={handleEmailSignUp} className="space-y-4">
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Full Name
-                          </label>
-                          <input
-                            required
-                            value={form.full_name}
-                            onChange={(e) =>
-                              setForm({ ...form, full_name: e.target.value })
-                            }
-                            placeholder="e.g. Ananya Rao"
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Email address
-                          </label>
-                          <input
-                            required
-                            type="email"
-                            autoComplete="email"
-                            value={form.email}
-                            onChange={(e) =>
-                              setForm({ ...form, email: e.target.value })
-                            }
-                            placeholder="ananya@university.edu"
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Password
-                          </label>
-                          <input
-                            required
-                            type="password"
-                            minLength={8}
-                            autoComplete="new-password"
-                            value={form.password}
-                            onChange={(e) =>
-                              setForm({ ...form, password: e.target.value })
-                            }
-                            placeholder="Min. 8 characters"
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Role
-                          </label>
-                          <select
-                            value={form.role}
-                            onChange={(e) =>
-                              setForm({ ...form, role: e.target.value })
-                            }
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          >
-                            <option value="student">
-                              Student Collaborator
-                            </option>
-                            <option value="owner">
-                              Project / Research Owner
-                            </option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Department
-                          </label>
-                          <input
-                            value={form.department}
-                            onChange={(e) =>
-                              setForm({ ...form, department: e.target.value })
-                            }
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Availability (hrs / week)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={40}
-                            value={form.availability_hours_per_week}
-                            onChange={(e) =>
-                              setForm({
-                                ...form,
-                                availability_hours_per_week: Number(
-                                  e.target.value || 10,
-                                ),
-                              })
-                            }
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-700">
-                          Skills (comma-separated, normalized to taxonomy)
-                        </label>
-                        <input
-                          value={form.skillsText}
-                          onChange={(e) =>
-                            setForm({ ...form, skillsText: e.target.value })
-                          }
-                          placeholder="Python, PyTorch, Next.js, PostgreSQL"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </div>
-
-                      {consentPanel}
-
-                      <button
-                        type="submit"
-                        disabled={busy || !consentAccepted}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
-                      >
-                        <UserPlus className="h-4 w-4" />
-                        {busy ? "Creating account…" : "Create Account"}
-                      </button>
-                    </form>
-                  )}
-
-                  {/* OAuth Divider + Social Login */}
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-slate-200" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase tracking-wider">
-                      <span className="bg-white px-3 font-semibold text-slate-500">
-                        Or continue with provider
-                      </span>
                     </div>
                   </div>
-
-                  {mode === "signin" && consentPanel}
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      disabled={busy || !consentAccepted}
-                      onClick={() => handleOAuth("github")}
-                      className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:border-indigo-300 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      <GitHubIcon />
-                      Continue with GitHub
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || !consentAccepted}
-                      onClick={() => handleOAuth("google")}
-                      className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:border-indigo-300 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      <GoogleIcon />
-                      Continue with Google
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Local Demo Mode — styled consistently with the rest of SyncStack */
-                <div className="mt-6">
-                  {mode === "signin" ? (
-                    <div className="space-y-3">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Instant Demo Personas
-                      </p>
-                      <div className="grid gap-2.5">
-                        {demoUsers.map((u) => (
-                          <button
-                            key={u.id}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => loginDemo(u.id)}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-indigo-300 hover:bg-slate-50"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="face">
-                                {getInitials(u.full_name)}
-                              </span>
-                              <div>
-                                <div className="text-sm font-semibold text-slate-900">
-                                  {u.full_name}
-                                </div>
-                                <div className="text-xs text-slate-500">
-                                  Sign in instantly as {u.role}
-                                </div>
-                              </div>
-                            </div>
-                            <span className="tag uppercase">{u.role}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleDemoSignup} className="space-y-4">
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Full Name
-                          </label>
-                          <input
-                            required
-                            value={form.full_name}
-                            onChange={(e) =>
-                              setForm({ ...form, full_name: e.target.value })
-                            }
-                            placeholder="e.g. Ananya Rao"
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            University Email
-                          </label>
-                          <input
-                            required
-                            type="email"
-                            value={form.email}
-                            onChange={(e) =>
-                              setForm({ ...form, email: e.target.value })
-                            }
-                            placeholder="ananya@university.edu"
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Department
-                          </label>
-                          <input
-                            value={form.department}
-                            onChange={(e) =>
-                              setForm({ ...form, department: e.target.value })
-                            }
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Role
-                          </label>
-                          <select
-                            value={form.role}
-                            onChange={(e) =>
-                              setForm({ ...form, role: e.target.value })
-                            }
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                          >
-                            <option value="student">
-                              Student Collaborator
-                            </option>
-                            <option value="owner">
-                              Project / Research Owner
-                            </option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-700">
-                          Skills (comma-separated, aliases normalized
-                          automatically)
-                        </label>
-                        <input
-                          value={form.skillsText}
-                          onChange={(e) =>
-                            setForm({ ...form, skillsText: e.target.value })
-                          }
-                          placeholder="JS, Python, NLP, Postgres"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </div>
-
-                      {consentPanel}
-
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                )}
+                {signup && (
+                  <>
+                    <label>
+                      Account type
+                      <select
+                        value={form.role}
+                        onChange={(e) =>
+                          setForm({ ...form, role: e.target.value })
+                        }
                       >
-                        <UserPlus className="h-4 w-4" />
-                        Create Profile &amp; Sign In
-                      </button>
-                    </form>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+                        <option value="student">Student</option>
+                        <option value="owner">Project owner</option>
+                      </select>
+                    </label>
+                    <div className={ui.pair}>
+                      <label>
+                        Department
+                        <input
+                          required
+                          maxLength={120}
+                          value={form.department}
+                          onChange={(e) =>
+                            setForm({ ...form, department: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Hours per week
+                        <input
+                          required
+                          type="number"
+                          min={1}
+                          max={40}
+                          value={form.availability_hours_per_week || ""}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              availability_hours_per_week: Number(
+                                e.target.value,
+                              ),
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      Skills (optional)
+                      <input
+                        placeholder="Python, React, SQL"
+                        value={form.skillsText}
+                        onChange={(e) =>
+                          setForm({ ...form, skillsText: e.target.value })
+                        }
+                      />
+                    </label>
+                    {consent}
+                  </>
+                )}
+                {message}
+                <button className={ui.primary} disabled={busy}>
+                  {busy
+                    ? signup
+                      ? "Creating account…"
+                      : "Signing in…"
+                    : signup
+                      ? "Create account"
+                      : "Sign in"}
+                  <ArrowRight size={17} />
+                </button>
+              </form>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </section>
+  );
+}
+
+function StackDiagram() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 440 302" fill="none">
+      <defs>
+        <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+          <circle cx="8" cy="8" r="1" fill="#465571" />
+        </pattern>
+      </defs>
+      <rect width="440" height="302" fill="url(#dots)" />
+      <g stroke="#8996b2" strokeDasharray="4 5">
+        <path d="M0 204 364 22M76 22L440 204M0 110 376 298M64 298 440 110" />
+      </g>
+      {[2, 1, 0].map((i) => (
+        <g key={i} transform={"translate(220 " + (94 + i * 53) + ")"}>
+          <path
+            d="M-148 0v9L0 83 148 9V0"
+            fill={["#7164ef", "#344564", "#4cb69d"][i]}
+            stroke="#111c2d"
+          />
+          <path
+            d="M-148 0 0-74 148 0 0 74Z"
+            fill={["#c2bbff", "#253550", "#a2f5d8"][i]}
+            stroke={i === 1 ? "#bcb8fd" : "#111c2d"}
+          />
+          {i === 0 && (
+            <>
+              <g stroke="#9b90eb">
+                {[-2, -1, 0, 1, 2].map((n) => (
+                  <path
+                    key={n}
+                    d={`M${-74 + 24 * n} ${-37 - 12 * n}l148 74M${74 - 24 * n} ${-37 - 12 * n}l-148 74`}
+                  />
+                ))}
+              </g>
+              <path
+                d="M-90 4-42-20 30 16 88-13M-17 39 30 16"
+                stroke="#321dbb"
+                strokeWidth="3"
+              />
+              {[
+                [-90, 4],
+                [-42, -20],
+                [30, 16],
+                [88, -13],
+                [-17, 39],
+              ].map(([x, y], i) => (
+                <ellipse
+                  key={i}
+                  cx={x}
+                  cy={y}
+                  rx="10"
+                  ry="6"
+                  fill={i === 2 ? "#a2f5d8" : "white"}
+                  stroke="#321dbb"
+                  strokeWidth="3"
+                />
+              ))}
+            </>
+          )}
+        </g>
+      ))}
+    </svg>
   );
 }
