@@ -372,10 +372,17 @@ export function Feed({ roles, profile, updates, ownIds }: Props) {
               <div className="spread">
                 <strong>Your Skills</strong>
                 <Link className="accent" href="/profile">
-                  Edit
+                  {profile.skills.length ? "Edit" : "Add skills"}
                 </Link>
               </div>
-              <div className="chips">{profile.skills.map(chip)}</div>
+              {profile.skills.length ? (
+                <div className="chips">{profile.skills.map(chip)}</div>
+              ) : (
+                <p style={{ marginTop: 8 }}>
+                  No skills saved yet — add skills on your profile to unlock
+                  skill-aware match percentages.
+                </p>
+              )}
             </article>
           )}
           {(!maya || ownIds.length > 0) && (
@@ -533,19 +540,33 @@ export function Feed({ roles, profile, updates, ownIds }: Props) {
                   {profile && (
                     <button
                       type="button"
-                      className="tag good match-trigger"
+                      className={
+                        profile.skills.length
+                          ? "tag good match-trigger"
+                          : "tag match-trigger"
+                      }
                       aria-haspopup="dialog"
                       aria-controls="match-details"
-                      title="View match breakdown"
+                      title={
+                        profile.skills.length
+                          ? "View match breakdown"
+                          : "Add skills to personalize match score"
+                      }
                       aria-label={
-                        rating(o) + "% Match — view breakdown for " + o.title
+                        profile.skills.length
+                          ? rating(o) +
+                            "% Match — view breakdown for " +
+                            o.title
+                          : "Add skills to match — view breakdown for " + o.title
                       }
                       onClick={() => {
                         setInspect(o);
                         modal.current?.showModal();
                       }}
                     >
-                      {rating(o)}% Match
+                      {profile.skills.length
+                        ? `${rating(o)}% Match`
+                        : "Add skills to match"}
                       <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   )}
@@ -791,7 +812,7 @@ export function Feed({ roles, profile, updates, ownIds }: Props) {
             Show {results.length} {results.length === 1 ? "result" : "results"}
           </button>
         </section>
-        {(original || missing?.count > 0) && (
+        {(original || missing?.count > 0 || (profile && !profile.skills.length)) && (
           <article className="sheet tip">
             <strong>
               <TrendingUp size={18} />
@@ -800,12 +821,14 @@ export function Feed({ roles, profile, updates, ownIds }: Props) {
             <p>
               {original ? (
                 "Adding CUDA would match you with 2 more systems labs this term."
-              ) : (
+              ) : missing?.count > 0 ? (
                 <>
                   {skillName(missing.s)} appears in {missing.count}{" "}
                   {missing.count === 1 ? "opening" : "openings"} within your
                   weekly budget that also use your skills.
                 </>
+              ) : (
+                "Add skills from your coursework or GitHub to replace the 20% schedule-only baseline with full skill matching."
               )}
             </p>
             <Link href={profileUrl}>
@@ -865,6 +888,15 @@ export function Feed({ roles, profile, updates, ownIds }: Props) {
                   adds 20 points.
                 </p>
               </>
+            )}
+            {profile && !profile.skills.length && (
+              <Link
+                href="/profile"
+                className="primary"
+                onClick={() => modal.current?.close()}
+              >
+                Add skills on your Profile
+              </Link>
             )}
             <button className="primary" onClick={() => modal.current?.close()}>
               Close
